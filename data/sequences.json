@@ -1,0 +1,139 @@
+[
+	{
+		"name": "Demo-Gen (erfunden)",
+		"beschreibung": "Kurze erfundene Sequenz mit Start-Codon ATG und Stopp-Codon TGA. Gut zum Ausprobieren.",
+		"sequenz": "GCATGGCCATTGTAATGGGCCGCTGAAAGGGTGCC"
+	},
+	{
+		"name": "Sichelzellanämie",
+		"gen": "HBB (Beta-Globin), die ersten 93 Basen",
+		"beschreibung": "Beta-Globin ist ein Baustein des roten Blutfarbstoffs Hämoglobin.",
+		"sequenz": "ATGGTGCATCTGACTCCTGAGGAGAAGTCTGCCGTTACTGCCCTGTGGGGCAAGGTGAACGTGGATGAAGTTGGTGGTGAGGCCCTGGGCAGG",
+		"krankheit": {
+			"mutation": {
+				"art": "tausch",
+				"position": 20,
+				"alt": "A",
+				"neu": "T"
+			},
+			"folge": "Das veränderte Hämoglobin verklumpt bei Sauerstoffmangel. Die roten Blutkörperchen werden sichelförmig, verstopfen feine Adern und zerfallen schneller.",
+			"vererbung": "Rezessiv: Krank wird nur, wer die Mutation von beiden Eltern erbt. Träger einer Kopie sind meist gesund und besser vor Malaria geschützt."
+		}
+	},
+	{
+		"name": "Hämoglobin-C-Krankheit",
+		"gen": "HBB (Beta-Globin), die ersten 93 Basen",
+		"beschreibung": "Dasselbe Codon wie bei der Sichelzellanämie, aber eine andere Base ist getauscht.",
+		"sequenz": "ATGGTGCATCTGACTCCTGAGGAGAAGTCTGCCGTTACTGCCCTGTGGGGCAAGGTGAACGTGGATGAAGTTGGTGGTGAGGCCCTGGGCAGG",
+		"krankheit": {
+			"mutation": {
+				"art": "tausch",
+				"position": 19,
+				"alt": "G",
+				"neu": "A"
+			},
+			"folge": "Das Hämoglobin bildet Kristalle in den roten Blutkörperchen. Die Folge ist meist eine milde Blutarmut.",
+			"vererbung": "Rezessiv: Krank wird nur, wer die Mutation von beiden Eltern erbt."
+		}
+	},
+	{
+		"name": "Beta-Thalassämie (Codon 39)",
+		"gen": "HBB (Beta-Globin), die ersten 150 Basen",
+		"beschreibung": "Eine der häufigsten Thalassämie-Mutationen im Mittelmeerraum.",
+		"sequenz": "ATGGTGCATCTGACTCCTGAGGAGAAGTCTGCCGTTACTGCCCTGTGGGGCAAGGTGAACGTGGATGAAGTTGGTGGTGAGGCCCTGGGCAGGCTGCTGGTGGTCTACCCTTGGACCCAGAGGTTCTTTGAGTCCTTTGGGGATCTGTCC",
+		"krankheit": {
+			"mutation": {
+				"art": "tausch",
+				"position": 118,
+				"alt": "C",
+				"neu": "T"
+			},
+			"folge": "Aus dem Codon CAG wird das Stopp-Codon TAG. Das Beta-Globin bricht nach 39 von 147 Aminosäuren ab und ist unbrauchbar. Es fehlt Hämoglobin, die Folge ist eine schwere Blutarmut.",
+			"vererbung": "Rezessiv: Schwer krank wird nur, wer von beiden Eltern eine defekte Kopie erbt."
+		}
+	},
+	{
+		"name": "Beta-Thalassämie (Codons 41/42)",
+		"gen": "HBB (Beta-Globin), die ersten 189 Basen",
+		"beschreibung": "Eine der häufigsten Thalassämie-Mutationen in Ost- und Südostasien.",
+		"sequenz": "ATGGTGCATCTGACTCCTGAGGAGAAGTCTGCCGTTACTGCCCTGTGGGGCAAGGTGAACGTGGATGAAGTTGGTGGTGAGGCCCTGGGCAGGCTGCTGGTGGTCTACCCTTGGACCCAGAGGTTCTTTGAGTCCTTTGGGGATCTGTCCACTCCTGATGCTGTTATGGGCAACCCTAAGGTGAAGGCT",
+		"krankheit": {
+			"mutation": {
+				"art": "loeschen",
+				"position": 126,
+				"laenge": 4,
+				"alt": "CTTT"
+			},
+			"folge": "Vier Basen fehlen, das Leseraster verschiebt sich. Ab Aminosäure 42 entstehen falsche Aminosäuren, nach 59 folgt ein Stopp-Codon. Es wird kein brauchbares Beta-Globin gebildet.",
+			"vererbung": "Rezessiv: Schwer krank wird nur, wer von beiden Eltern eine defekte Kopie erbt."
+		}
+	},
+	{
+		"name": "Erblicher Brust- und Eierstockkrebs (BRCA1)",
+		"gen": "BRCA1, die ersten 150 Basen",
+		"beschreibung": "BRCA1 hilft, Brüche in der DNA zu reparieren. Die gezeigte Mutation heißt 185delAG.",
+		"sequenz": "ATGGATTTATCTGCTCTTCGCGTTGAAGAAGTACAAAATGTCATTAATGCTATGCAGAAAATCTTAGAGTGTCCCATCTGTCTGGAGTTGATCAAGGAACCTGTCTCCACAAAGTGTGACCACATATTTTGCAAATTTTGCATGCTGAAA",
+		"krankheit": {
+			"mutation": {
+				"art": "loeschen",
+				"position": 68,
+				"laenge": 2,
+				"alt": "AG"
+			},
+			"folge": "Zwei Basen fehlen, das Leseraster verschiebt sich und das Protein bricht nach 38 Aminosäuren ab. Fällt in einer Zelle auch die zweite Kopie aus, werden DNA-Schäden schlechter repariert. Das Risiko für Brust- und Eierstockkrebs steigt deutlich.",
+			"vererbung": "Dominant vererbtes Risiko: Schon eine veränderte Kopie erhöht es. Nicht jede Trägerin erkrankt."
+		}
+	},
+	{
+		"name": "Mukoviszidose (ΔF508)",
+		"gen": "CFTR, Ausschnitt ab Codon 499",
+		"beschreibung": "CFTR ist ein Kanal für Chlorid in der Zellhülle. ΔF508 ist die häufigste Ursache der Mukoviszidose.",
+		"sequenz": "CCTGGCACCATTAAAGAAAATATCATCTTTGGTGTTTCCTATGATGAATATAGATACAGAAGCGTC",
+		"lesebeginn": 1,
+		"erste_aminosaeure": 499,
+		"krankheit": {
+			"mutation": {
+				"art": "loeschen",
+				"position": 27,
+				"laenge": 3,
+				"alt": "CTT"
+			},
+			"folge": "Drei Basen fehlen, das Leseraster bleibt. Dem Kanal fehlt genau eine Aminosäure, Phenylalanin 508. Er faltet sich falsch und wird abgebaut. Zäher Schleim verstopft Lunge und Bauchspeicheldrüse.",
+			"vererbung": "Rezessiv: Krank wird nur, wer die Mutation von beiden Eltern erbt."
+		}
+	},
+	{
+		"name": "Chorea Huntington",
+		"gen": "HTT (Huntingtin), Anfang des Gens mit 19 CAG-Wiederholungen",
+		"beschreibung": "Am Anfang des Gens wiederholt sich das Codon CAG. Gesunde Menschen haben meist unter 27 Wiederholungen.",
+		"sequenz": "ATGGCGACCCTGGAAAAGCTGATGAAGGCCTTCGAGTCCCTCAAGTCCTTCCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAGCAACAGCCGCCACCGCCG",
+		"krankheit": {
+			"mutation": {
+				"art": "wiederholung",
+				"position": 109,
+				"einheit": "CAG",
+				"kopien": 23
+			},
+			"folge": "Die Wiederholung wächst hier von 19 auf 42 Einheiten. Ab etwa 40 bricht die Krankheit aus. Das Protein trägt eine zu lange Kette aus Glutamin und schädigt Nervenzellen im Gehirn.",
+			"vererbung": "Dominant: Schon eine veränderte Kopie macht krank. Die Wiederholung kann von Generation zu Generation länger werden."
+		}
+	},
+	{
+		"name": "Achondroplasie",
+		"gen": "FGFR3, Ausschnitt ab Codon 372",
+		"beschreibung": "FGFR3 ist ein Empfänger für Wachstumssignale und bremst das Knochenwachstum.",
+		"sequenz": "GTGTATGCAGGCATCCTCAGCTACGGGGTGGGCTTCTTCCTGTTCATCCTGGTGGTGGCGGCTGTGACGCTCTGCCGCCTGCGC",
+		"lesebeginn": 1,
+		"erste_aminosaeure": 372,
+		"krankheit": {
+			"mutation": {
+				"art": "tausch",
+				"position": 25,
+				"alt": "G",
+				"neu": "A"
+			},
+			"folge": "Aus Glycin 380 wird Arginin. Der Empfänger ist dauerhaft aktiv und bremst das Wachstum der langen Knochen zu stark. Die Folge ist Kleinwuchs mit kurzen Armen und Beinen.",
+			"vererbung": "Dominant: Schon eine veränderte Kopie reicht. Meist entsteht die Mutation neu und wird nicht von den Eltern geerbt."
+		}
+	}
+]

@@ -1,0 +1,50 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/helix_builder.gd" id="2_helix"]
+[ext_resource type="Script" path="res://scripts/orbit_camera.gd" id="3_camera"]
+[ext_resource type="Script" path="res://scripts/ui.gd" id="4_ui"]
+[ext_resource type="Script" path="res://scripts/expression_stage.gd" id="5_expression"]
+[ext_resource type="Script" path="res://scripts/replication_stage.gd" id="6_replication"]
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 1
+background_color = Color(0.035, 0.045, 0.085, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.62, 0.68, 0.85, 1)
+ambient_light_energy = 0.55
+tonemap_mode = 2
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sonne" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-40, 35, 0)
+light_energy = 1.1
+
+[node name="Fuelllicht" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(25, -140, 0)
+light_color = Color(0.6, 0.72, 1, 1)
+light_energy = 0.45
+
+[node name="Helix" type="Node3D" parent="."]
+rotation_degrees = Vector3(0, 0, -90)
+script = ExtResource("2_helix")
+
+[node name="GenZuProtein" type="Node3D" parent="."]
+script = ExtResource("5_expression")
+
+[node name="Replikation" type="Node3D" parent="."]
+script = ExtResource("6_replication")
+
+[node name="KameraDrehpunkt" type="Node3D" parent="."]
+script = ExtResource("3_camera")
+
+[node name="Kamera" type="Camera3D" parent="KameraDrehpunkt"]
+fov = 50.0
+
+[node name="Oberflaeche" type="CanvasLayer" parent="."]
+script = ExtResource("4_ui")

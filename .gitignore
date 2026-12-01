@@ -1,0 +1,6 @@
+# Von Godot erzeugte Dateien
+.godot/
+*.translation
+
+# Vorschaubilder, die Claude im Projektordner ablegt
+Claude outputs/
