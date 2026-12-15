@@ -6,4 +6,5 @@
 Claude outputs/
 
 # Fertig gebaute Web-Version
-build/
+build/*
+!build/.gdignore
