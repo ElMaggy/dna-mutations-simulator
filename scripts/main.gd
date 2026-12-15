@@ -289,7 +289,7 @@ func _sequence_summary() -> String:
 # Ansichten
 # ---------------------------------------------------------------------------
 
-## Wechselt zwischen „Mutation“, „Gen → Protein“ und „Replikation“.
+## Wechselt zwischen „Mutation“, „Gen zu Protein“ und „Replikation“.
 func set_mode(new_mode: int) -> void:
 	if new_mode == mode:
 		return
@@ -417,16 +417,23 @@ func toggle_fullscreen() -> void:
 	_fullscreen_busy = true
 	var wanted := not is_fullscreen()
 	get_window().mode = Window.MODE_FULLSCREEN if wanted else Window.MODE_WINDOWED
-	# Das Betriebssystem braucht einen Moment für den Wechsel.
-	for i in 3:
-		await get_tree().process_frame
+	# Das Betriebssystem braucht einen Moment für den Wechsel, der Browser
+	# etwas länger.
+	if OS.has_feature("web"):
+		await get_tree().create_timer(0.6).timeout
+	else:
+		for i in 3:
+			await get_tree().process_frame
 	_fullscreen_busy = false
 	ui.set_fullscreen_state(is_fullscreen())
 	if is_fullscreen() != wanted:
-		ui.show_notice(
-			"Vollbild ist hier nicht möglich. Läuft das Programm eingebettet im "
-			+ "Godot-Editor, schalte dort die Einbettung ab und starte es neu."
-		)
+		if OS.has_feature("web"):
+			ui.show_notice("Der Browser hat das Vollbild nicht freigegeben. Versuche es mit dem Vollbild-Knopf oder der Vollbild-Funktion des Browsers.")
+		else:
+			ui.show_notice(
+				"Vollbild ist hier nicht möglich. Läuft das Programm eingebettet im "
+				+ "Godot-Editor, schalte dort die Einbettung ab und starte es neu."
+			)
 
 
 ## Setzt die Größe der Oberfläche und merkt sie sich für den nächsten Start.
@@ -447,10 +454,23 @@ func set_ui_scale(value: float) -> void:
 func _update_content_scale() -> void:
 	var window := get_window()
 	var size := Vector2(window.size)
-	var automatic := clampf(minf(size.y / BASE_HEIGHT, size.x / BASE_WIDTH), 0.5, 4.0)
+	# Im Browser zählt die Fenstergröße in Gerätepixeln. Ein Handy hat davon
+	# drei pro sichtbarem Punkt, deshalb gelten die Grenzen dort entsprechend
+	# höher. Sonst würde die Schrift auf kleinen Bildschirmen winzig.
+	var pixel_ratio := _device_pixel_ratio()
+	var lowest := 0.5 if pixel_ratio < 1.5 else 1.0
+	var automatic := clampf(minf(size.y / BASE_HEIGHT, size.x / BASE_WIDTH), lowest * pixel_ratio, 4.0 * pixel_ratio)
 	var factor := automatic * ui_scale
 	if not is_equal_approx(window.content_scale_factor, factor):
 		window.content_scale_factor = factor
+
+
+## Gerätepixel pro sichtbarem Punkt. Nur im Browser von Bedeutung, auf dem
+## Desktop liefert Godot hier 1.
+func _device_pixel_ratio() -> float:
+	if not OS.has_feature("web"):
+		return 1.0
+	return maxf(DisplayServer.screen_get_scale(), 1.0)
 
 
 func _on_layout_changed(areas: Array[Rect2]) -> void:

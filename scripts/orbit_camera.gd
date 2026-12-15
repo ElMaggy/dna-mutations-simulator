@@ -4,6 +4,7 @@ extends Node3D
 ##
 ## Linke Maustaste ziehen: frei drehen, ohne Anschlag. Mausrad: zoomen.
 ## Rechte oder mittlere Maustaste ziehen: Ansicht verschieben.
+## Auf Touch-Geräten: ein Finger dreht, zwei Finger zoomen und verschieben.
 ## Taste R: Ansicht zurücksetzen.
 ##
 ## Die Kamera kennt die freie Fläche neben den Bedienfeldern und rückt die
@@ -42,6 +43,8 @@ var _center_shift := Vector2.ZERO
 var _content_half_height: float = 1.9
 var _home := Vector3.ZERO
 var _pan_tween: Tween
+## Finger, die gerade den Bildschirm berühren: Nummer des Fingers -> Position.
+var _touches: Dictionary = {}
 ## Größe der freien Fläche als Anteil der Bildgröße.
 var _free_share := Vector2.ONE
 var _helix_length: float = 0.0
@@ -58,6 +61,19 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_touches[event.index] = event.position
+		else:
+			_touches.erase(event.index)
+		return
+	if event is InputEventScreenDrag:
+		_touch_drag(event)
+		return
+	# Ein Finger kommt zusätzlich als Mausbewegung an und dreht die Ansicht.
+	# Liegen zwei Finger auf, zählt nur die Zwei-Finger-Geste.
+	if _touches.size() >= 2 and event is InputEventMouse:
+		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			distance = clampf(distance / zoom_step, min_distance, max_distance)
@@ -74,6 +90,33 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pan(event.relative)
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
 		reset_view()
+
+
+## Zwei Finger: Auseinanderziehen zoomt heran, Zusammenschieben heraus,
+## gemeinsames Schieben verschiebt die Ansicht.
+func _touch_drag(event: InputEventScreenDrag) -> void:
+	if not _touches.has(event.index):
+		_touches[event.index] = event.position - event.relative
+	if _touches.size() != 2:
+		_touches[event.index] = event.position
+		return
+	var other_index: int = -1
+	for index: int in _touches:
+		if index != event.index:
+			other_index = index
+	var other: Vector2 = _touches[other_index]
+	var before: Vector2 = _touches[event.index]
+	var after: Vector2 = event.position
+	_touches[event.index] = after
+
+	var old_spread := before.distance_to(other)
+	var new_spread := after.distance_to(other)
+	if old_spread > 1.0 and new_spread > 1.0:
+		distance = clampf(distance * old_spread / new_spread, min_distance, max_distance)
+		auto_frame = false
+	# Die Mitte zwischen den Fingern wandert halb so weit wie der bewegte Finger.
+	_pan((after - before) * 0.5)
+	_apply()
 
 
 ## Dreht die Ansicht wie eine Kugel unter der Hand: waagerecht ziehen dreht
@@ -138,6 +181,7 @@ func _stop_pan_tween() -> void:
 ## Setzt Drehung, Abstand und Verschiebung auf den Anfang zurück.
 func reset_view() -> void:
 	_stop_pan_tween()
+	_touches.clear()
 	position = _home
 	following = true
 	auto_frame = true

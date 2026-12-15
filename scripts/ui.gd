@@ -27,7 +27,7 @@ signal disease_requested
 signal undo_requested
 signal reset_requested
 
-## Ansichten „Gen → Protein“ und „Replikation“.
+## Ansichten „Gen zu Protein“ und „Replikation“.
 signal play_requested
 signal restart_requested
 signal speed_changed(value: float)
@@ -36,7 +36,7 @@ signal proofreading_toggled(enabled: bool)
 signal adopt_errors_requested
 
 const BASE_NAMES := {"A": "Adenin", "T": "Thymin", "C": "Cytosin", "G": "Guanin"}
-const MODE_NAMES := ["Mutation", "Gen → Protein", "Replikation"]
+const MODE_NAMES := ["Mutation", "Gen zu Protein", "Replikation"]
 ## Knöpfe für zufällige Mutationen: [Schlüssel, Beschriftung, Tooltip].
 const POINT_ACTIONS := [
 	["swap", "Tausch", "Tauscht eine zufällige Base im Gen"],
@@ -655,7 +655,7 @@ func _build_playback_box() -> Control:
 	return box
 
 
-## Ansicht „Gen → Protein“: nur ein kurzer Erklärtext, gesteuert wird oben.
+## Ansicht „Gen zu Protein“: nur ein kurzer Erklärtext, gesteuert wird oben.
 func _build_expression_box() -> Control:
 	var box := VBoxContainer.new()
 	var note := _make_small_label(
@@ -770,7 +770,7 @@ func _build_display_section() -> Control:
 	content.add_child(_fullscreen_button)
 
 	content.add_child(_make_small_label(
-		"Linke Maustaste: drehen\nMausrad: zoomen\nRechte Maustaste: verschieben\nR: Ansicht zurücksetzen\nF11: Vollbild, Esc: zurück"
+		"Linke Maustaste: drehen\nMausrad: zoomen\nRechte Maustaste: verschieben\nR: Ansicht zurücksetzen\nF11: Vollbild, Esc: zurück\n\nTouch: ein Finger dreht, zwei Finger zoomen und verschieben"
 	))
 	return section
 

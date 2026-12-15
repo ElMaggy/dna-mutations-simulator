@@ -4,3 +4,6 @@
 
 # Vorschaubilder, die Claude im Projektordner ablegt
 Claude outputs/
+
+# Fertig gebaute Web-Version
+build/

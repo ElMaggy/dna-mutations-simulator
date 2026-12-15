@@ -22,7 +22,7 @@ Oben im Bedienfeld wechselst du zwischen den Ansichten. Die gewählte Sequenz un
 
 Die veränderte Stelle leuchtet an der Helix, die Kamera fährt hin. Die Leiste unten zeigt Typ, Folge für das Protein und eine typische Ursache. Darunter stehen die Codons vorher und nachher, veränderte Aminosäuren sind farbig hinterlegt.
 
-### Gen → Protein
+### Gen zu Protein
 
 Die RNA-Polymerase schreibt die DNA in mRNA ab (U statt T). Danach liest das Ribosom die mRNA in Dreierschritten und baut die Kette der Aminosäuren. Die Kugeln sind nach chemischer Gruppe gefärbt: sandfarben unpolar, grün polar, rot sauer, blau basisch.
 
@@ -60,6 +60,26 @@ Das Fenster lässt sich frei ziehen, die Ansicht passt sich an:
 - Der Regler „Größe der Oberfläche“ stellt Schrift und Felder zwischen 60 % und 200 % ein. Der Wert wird gespeichert.
 - Passt der Inhalt eines Feldes nicht mehr ins Fenster, lässt er sich scrollen.
 
+## Web-Version
+
+Das Projekt läuft auch im Browser. Gerendert wird auf dem Gerät des Besuchers mit WebGL 2, ein Server liefert nur die Dateien aus.
+
+Bauen in PowerShell im Projektordner, mit dem Pfad zur eigenen Godot-Datei. Vorher im Editor unter „Editor → Exportvorlagen verwalten“ die Vorlagen für 4.7.2 installieren.
+
+```powershell
+mkdir build\web
+& "C:\Pfad\zu\Godot_v4.7.2-stable_win64.exe" --headless --path . --export-release "Web" build/web/index.html
+```
+
+Der Ordner `build/web` enthält danach die fertige Website, rund 39 MB, davon fast alles die Godot-Engine als `index.wasm`. Er lässt sich auf jeden Webspace für statische Dateien legen. Ein Doppelklick auf `index.html` reicht nicht, der Browser braucht einen Webserver, zum Testen etwa `python -m http.server` im Ordner `build/web`.
+
+Besonderheiten im Browser:
+
+- Auf Touch-Geräten dreht ein Finger die Ansicht, zwei Finger zoomen und verschieben.
+- Auf Handys klappt das Bedienfeld von selbst ein, der Knopf „+“ öffnet es.
+- Die Schrift der Codon-Leiste ist im Browser nicht gleich breit, weil dort keine Systemschriften zur Verfügung stehen.
+- F11 gehört im Browser dem Browser selbst. Der Vollbild-Knopf unter „Anzeige und Steuerung“ funktioniert.
+
 ## Der Katalog
 
 Die Sequenzen stehen in `data/sequences.json`. Die Ausschnitte der echten Gene stammen aus der Ensembl-Datenbank (rest.ensembl.org, kodierende Sequenz des genannten Transkripts).
@@ -96,7 +116,7 @@ Eigene Einträge lassen sich ergänzen. Felder: `name`, `beschreibung`, `sequenz
 | `scripts/codon_table.gd` | Der genetische Code und die chemischen Gruppen der Aminosäuren |
 | `scripts/mutator.gd` | Erzeugt Mutationen, bestimmt ihren Typ, liefert die Erklärtexte |
 | `scripts/helix_builder.gd` | Baut die 3D-Doppelhelix und ihre Markierungen |
-| `scripts/expression_stage.gd` | Animation „Gen → Protein“ |
+| `scripts/expression_stage.gd` | Animation „Gen zu Protein“ |
 | `scripts/replication_stage.gd` | Animation der Replikation |
 | `scripts/shapes.gd` | Helfer für Kugeln, Zylinder, Beschriftungen |
 | `scripts/orbit_camera.gd` | Drehen, Zoomen, Verschieben, Mitfahren |

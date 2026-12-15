@@ -85,6 +85,7 @@ func _run() -> void:
 	await _shot("gedreht")
 	await _test_pan_follows_mouse(rig)
 
+	await _test_touch(rig)
 	await _test_mutation_view(main, ui, helix, rig)
 	await _test_expression(main, ui, rig)
 	await _test_replication(main, ui, helix)
@@ -93,6 +94,66 @@ func _run() -> void:
 
 	print("\n%d bestanden, %d fehlgeschlagen" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
+
+
+## Prüft die Bedienung mit Fingern: einer dreht, zwei zoomen und verschieben.
+func _test_touch(rig: OrbitCamera) -> void:
+	print("Touch")
+	rig.reset_view()
+	await _frames(1)
+	var spot := _free_spot()
+	var left := spot + Vector2(-60, 0)
+	var right := spot + Vector2(60, 0)
+
+	# Ein Finger: Der Browser meldet ihn zusätzlich als Mausbewegung.
+	_push_touch(0, left, true)
+	var orientation := rig.orientation
+	_push_drag(MOUSE_BUTTON_MASK_LEFT, Vector2(40, 10))
+	_check(not rig.orientation.is_equal_approx(orientation), "ein Finger dreht die Ansicht")
+
+	# Zweiter Finger dazu: Auseinanderziehen zoomt heran.
+	_push_touch(1, right, true)
+	orientation = rig.orientation
+	var distance := rig.distance
+	_push_touch_drag(1, right, Vector2(60, 0))
+	_check(rig.distance < distance, "zwei Finger auseinander: zoomt heran")
+	_push_drag(MOUSE_BUTTON_MASK_LEFT, Vector2(40, 10))
+	_check(rig.orientation.is_equal_approx(orientation), "mit zwei Fingern dreht sich nichts")
+	distance = rig.distance
+	_push_touch_drag(1, right + Vector2(60, 0), Vector2(-90, 0))
+	_check(rig.distance > distance, "zwei Finger zusammen: zoomt heraus")
+
+	# Beide Finger in dieselbe Richtung: verschieben ohne Zoom.
+	var position := rig.position
+	distance = rig.distance
+	_push_touch_drag(0, left, Vector2(0, 40))
+	_push_touch_drag(1, right + Vector2(-30, 0), Vector2(0, 40))
+	_check(rig.position.y > position.y + 0.01, "zwei Finger nach unten: Ansicht wandert mit")
+	_check(absf(rig.distance - distance) < distance * 0.05, "gemeinsames Schieben zoomt kaum")
+
+	_push_touch(1, right, false)
+	_push_touch(0, left, false)
+	orientation = rig.orientation
+	_push_drag(MOUSE_BUTTON_MASK_LEFT, Vector2(40, 10))
+	_check(not rig.orientation.is_equal_approx(orientation), "nach dem Loslassen dreht ein Finger wieder")
+	rig.reset_view()
+	await _frames(1)
+
+
+func _push_touch(index: int, at: Vector2, pressed: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = at
+	event.pressed = pressed
+	root.push_input(event)
+
+
+func _push_touch_drag(index: int, from: Vector2, relative: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = index
+	event.position = from + relative
+	event.relative = relative
+	root.push_input(event)
 
 
 ## Prüft die Ansicht „Mutation“: Krankheiten, zufällige Mutationen,
