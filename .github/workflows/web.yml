@@ -1,0 +1,88 @@
+# Baut bei jeder Änderung auf main die Web-Version und stellt sie auf
+# GitHub Pages bereit. Vorher laufen die automatischen Tests.
+name: Web-Version
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Nur ein Lauf zur selben Zeit. Ein neuerer ersetzt einen wartenden.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+  GODOT_RELEASES: https://github.com/godotengine/godot-builds/releases/download
+
+jobs:
+  bauen:
+    name: Testen und bauen
+    runs-on: ubuntu-latest
+    steps:
+      - name: Projekt holen
+        uses: actions/checkout@v4
+
+      # Godot und die Exportvorlagen sind groß. Der Zwischenspeicher spart
+      # bei späteren Läufen den Download.
+      - name: Godot aus dem Zwischenspeicher
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-web
+
+      - name: Godot und Exportvorlagen laden
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot
+          curl -sSL -o godot.zip "$GODOT_RELEASES/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q -j godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
+          rm godot.zip
+          templates=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$templates"
+          curl -sSL -o templates.tpz "$GODOT_RELEASES/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q -j templates.tpz templates/web_nothreads_release.zip templates/web_nothreads_debug.zip templates/version.txt -d "$templates"
+          rm templates.tpz
+
+      - name: Projekt einlesen
+        run: ~/godot/godot --headless --path . --import
+
+      - name: Tests für die Logik
+        run: ~/godot/godot --headless --path . -s tests/test_logic.gd
+
+      - name: Tests für die Szene
+        run: ~/godot/godot --headless --path . -s tests/test_scene.gd
+
+      - name: Web-Version exportieren
+        run: |
+          mkdir -p build/web
+          ~/godot/godot --headless --path . --export-release "Web" build/web/index.html
+          test -s build/web/index.wasm
+          test -s build/web/index.pck
+
+      - name: Website hochladen
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  veroeffentlichen:
+    name: Auf GitHub Pages stellen
+    needs: bauen
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Website bereitstellen
+        id: deployment
+        uses: actions/deploy-pages@v4

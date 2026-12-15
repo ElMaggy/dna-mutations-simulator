@@ -62,6 +62,8 @@ Das Fenster lässt sich frei ziehen, die Ansicht passt sich an:
 
 ## Web-Version
 
+Online: https://elmaggy.github.io/dna-mutations-simulator/
+
 Das Projekt läuft auch im Browser. Gerendert wird auf dem Gerät des Besuchers mit WebGL 2, ein Server liefert nur die Dateien aus.
 
 Bauen in PowerShell im Projektordner, mit dem Pfad zur eigenen Godot-Datei. Vorher im Editor unter „Editor → Exportvorlagen verwalten“ die Vorlagen für 4.7.2 installieren.
@@ -72,6 +74,8 @@ mkdir build\web
 ```
 
 Der Ordner `build/web` enthält danach die fertige Website, rund 39 MB, davon fast alles die Godot-Engine als `index.wasm`. Er lässt sich auf jeden Webspace für statische Dateien legen. Ein Doppelklick auf `index.html` reicht nicht, der Browser braucht einen Webserver, zum Testen etwa `python -m http.server` im Ordner `build/web`.
+
+GitHub baut die Website bei jeder Änderung auf `main` selbst neu und stellt sie auf GitHub Pages bereit. Der Ablauf steht in `.github/workflows/web.yml`, vorher laufen dort die Tests.
 
 Besonderheiten im Browser:
 
