@@ -43,6 +43,9 @@ var _center_shift := Vector2.ZERO
 var _content_half_height: float = 1.9
 var _home := Vector3.ZERO
 var _pan_tween: Tween
+## Der Abstand, den die Kamera gerade zeigt. Er gleitet dem gewünschten
+## Abstand in distance weich hinterher, damit das Mausrad nicht ruckt.
+var _shown_distance: float = 10.0
 ## Finger, die gerade den Bildschirm berühren: Nummer des Fingers -> Position.
 var _touches: Dictionary = {}
 ## Größe der freien Fläche als Anteil der Bildgröße.
@@ -57,7 +60,17 @@ var view_area := Rect2()
 
 
 func _ready() -> void:
+	_shown_distance = distance
 	set_view_angles(start_yaw_degrees, start_pitch_degrees)
+
+
+func _process(delta: float) -> void:
+	if is_equal_approx(_shown_distance, distance):
+		return
+	_shown_distance = lerpf(_shown_distance, distance, 1.0 - exp(-14.0 * delta))
+	if absf(_shown_distance - distance) < 0.004:
+		_shown_distance = distance
+	_apply()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -113,6 +126,8 @@ func _touch_drag(event: InputEventScreenDrag) -> void:
 	var new_spread := after.distance_to(other)
 	if old_spread > 1.0 and new_spread > 1.0:
 		distance = clampf(distance * old_spread / new_spread, min_distance, max_distance)
+		# Die Finger steuern den Abstand direkt, ohne Nachgleiten.
+		_shown_distance = distance
 		auto_frame = false
 	# Die Mitte zwischen den Fingern wandert halb so weit wie der bewegte Finger.
 	_pan((after - before) * 0.5)
@@ -141,7 +156,7 @@ func set_view_angles(yaw: float, pitch: float) -> void:
 ## gerade gedreht ist. Die Helix folgt dem Mauszeiger genau.
 func _pan(mouse_motion: Vector2) -> void:
 	var view_height := maxf(_viewport_size().y, 1.0)
-	var world_per_pixel := 2.0 * distance * _half_height() / view_height
+	var world_per_pixel := 2.0 * _shown_distance * _half_height() / view_height
 	# Rechts und oben aus Sicht der Kamera, nicht aus Sicht der Helix.
 	var right := global_basis.x
 	var up := global_basis.y
@@ -253,14 +268,16 @@ func _fit() -> void:
 	# Höhe: der ganze Inhalt samt Buchstaben soll hineinpassen.
 	var height_distance := _content_half_height / (_half_height() * _free_share.y)
 	distance = clampf(maxf(clampf(width_distance, 7.0, 14.0), height_distance), min_distance, max_distance)
+	# Automatisches Einpassen gilt sofort.
+	_shown_distance = distance
 
 
 func _apply() -> void:
 	quaternion = orientation
 	if camera == null:
 		return
-	camera.position = Vector3(0.0, 0.0, distance)
-	var visible_height := 2.0 * distance * _half_height()
+	camera.position = Vector3(0.0, 0.0, _shown_distance)
+	var visible_height := 2.0 * _shown_distance * _half_height()
 	var visible_width := visible_height * _aspect()
 	# Die Kamera rückt zur Seite, dadurch landet die Helix in der freien Fläche.
 	camera.h_offset = -_center_shift.x * visible_width

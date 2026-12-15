@@ -135,10 +135,7 @@ func show_example(index: int) -> void:
 	history.clear()
 	_disease_shown = false
 	ui.select_example(index)
-	var description: String = example["description"]
-	if not (example["gene"] as String).is_empty():
-		description = "%s\n%s" % [example["gene"], description]
-	ui.show_entry(description, not (example["disease"] as Dictionary).is_empty())
+	ui.show_entry(_entry_description(), not (example["disease"] as Dictionary).is_empty())
 	_rebuild(true)
 
 
@@ -240,6 +237,7 @@ func _mark_last_mutation() -> void:
 	var center_index := last.highlight_start
 	if last.highlight_length > 0:
 		helix.mark_range(last.highlight_start, last.highlight_length, HelixBuilder.MARK_CHANGED)
+		helix.pop_pairs(last.highlight_start, last.highlight_length)
 		center_index += last.highlight_length / 2
 	else:
 		helix.mark_gap(last.highlight_start)
@@ -252,10 +250,10 @@ func _show_mutation_result() -> void:
 	var example := examples[example_index]
 	var marked: Array[int] = []
 	if history.is_empty():
-		var hint := ""
+		var small := _sequence_summary()
 		if not (example["disease"] as Dictionary).is_empty():
-			hint = "Das ist die gesunde Sequenz. „Krankheits-Mutation auslösen“ zeigt, was bei der Krankheit anders ist."
-		ui.show_result(example["name"], _sequence_summary(), hint)
+			small += " Das ist die gesunde Sequenz. „Krankheit auslösen“ zeigt, was bei der Krankheit anders ist."
+		ui.show_result(example["name"], _entry_description(), small)
 	else:
 		var last: Mutator.Mutation = history.back()
 		for offset in last.highlight_length:
@@ -271,6 +269,14 @@ func _show_mutation_result() -> void:
 			small = "%s %s" % [disease.get("folge", ""), disease.get("vererbung", "")]
 		ui.show_result(title, text, small)
 	ui.show_sequences(original, sequence, marked)
+
+
+## Gen und Beschreibung des gewählten Eintrags in einem Satz.
+func _entry_description() -> String:
+	var example := examples[example_index]
+	var gene: String = example["gene"]
+	var description: String = example["description"]
+	return description if gene.is_empty() else "%s. %s" % [gene, description]
 
 
 ## Eine Zeile mit Länge und Protein der aktuellen Sequenz.
@@ -315,7 +321,7 @@ func _enter_mode(reframe: bool) -> void:
 			helix.clear_marks()
 			ui.show_sequences(sequence, sequence)
 			expression.show_letters = show_letters
-			expression.setup(sequence)
+			expression.setup(sequence, helix)
 			_frame_camera(reframe)
 		SimulatorUI.Mode.REPLICATION:
 			ui.show_sequences(sequence, sequence)

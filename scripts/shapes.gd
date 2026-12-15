@@ -18,14 +18,17 @@ static func solid(color: Color, glow: float = 0.0) -> StandardMaterial3D:
 
 ## Durchscheinendes Material, zum Beispiel für Enzyme, durch die man die
 ## DNA noch sehen soll.
-static func glass(color: Color, alpha: float = 0.3) -> StandardMaterial3D:
+static func glass(color: Color, alpha: float = 0.16) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(color.r, color.g, color.b, alpha)
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.roughness = 0.25
 	material.emission_enabled = true
 	material.emission = color
-	material.emission_energy_multiplier = 0.25
+	material.emission_energy_multiplier = 0.35
+	# Nur die Vorderseite zeichnen und nicht in den Tiefenpuffer schreiben:
+	# So bleibt gut sichtbar, was im Enzym steckt.
+	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	return material
 
 

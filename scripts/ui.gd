@@ -1,7 +1,11 @@
 class_name SimulatorUI
 extends CanvasLayer
-## Die Bedienoberfläche: links das Bedienfeld mit den drei Ansichten, unten
-## die Leiste mit Ergebnis, Codons und Aminosäuren.
+## Die Bedienoberfläche.
+##
+## Oben eine schmale Leiste mit den drei Ansichten. Links ein kleines
+## Bedienfeld, das nur zeigt, was die gewählte Ansicht braucht. Unten das
+## Ergebnis mit den Codons. Erklärungen und Einstellungen liegen in zwei
+## Feldern, die sich über „Info“ und „Anzeige“ öffnen.
 ##
 ## Dieses Skript zeigt nur an und meldet Klicks als Signale. Was daraufhin
 ## passiert, entscheidet main.gd.
@@ -37,43 +41,64 @@ signal adopt_errors_requested
 
 const BASE_NAMES := {"A": "Adenin", "T": "Thymin", "C": "Cytosin", "G": "Guanin"}
 const MODE_NAMES := ["Mutation", "Gen zu Protein", "Replikation"]
-## Knöpfe für zufällige Mutationen: [Schlüssel, Beschriftung, Tooltip].
-const POINT_ACTIONS := [
-	["swap", "Tausch", "Tauscht eine zufällige Base im Gen"],
-	["insert", "Einfügen", "Fügt an zufälliger Stelle eine Base ein"],
-	["delete", "Löschen", "Entfernt eine zufällige Base"],
+## Zufällige Mutationen im Menü: [Schlüssel, Beschriftung]. Ein leerer
+## Schlüssel ergibt eine Trennlinie.
+const MUTATION_ACTIONS := [
+	["swap", "Base tauschen"],
+	["insert", "Base einfügen"],
+	["delete", "Base löschen"],
+	["", ""],
+	["duplicate", "Abschnitt verdoppeln"],
+	["invert", "Abschnitt umdrehen"],
+	["segment_delete", "Abschnitt löschen"],
 ]
-const SEGMENT_ACTIONS := [
-	["duplicate", "Verdoppeln", "Verdoppelt einen Abschnitt von 3 bis 12 Basen"],
-	["invert", "Umdrehen", "Dreht einen Abschnitt von 3 bis 12 Basen um"],
-	["segment_delete", "Löschen", "Entfernt einen Abschnitt von 3 bis 12 Basen"],
+## Kurze Erklärung je Ansicht für das Info-Feld.
+const MODE_NOTES := [
+	"Löse eine Krankheits-Mutation oder eine zufällige Mutation aus. Die Stelle leuchtet an der Helix, unten steht die Folge für das Protein.",
+	"Erst schreibt die RNA-Polymerase die DNA in mRNA ab, dann baut das Ribosom daraus die Kette der Aminosäuren. Kugelfarben: sandfarben unpolar, grün polar, rot sauer, blau basisch.",
+	"Die Helikase trennt die Stränge, Polymerasen bauen die Gegenstränge. Grau: alter Strang. Türkis: neuer Strang. In einer echten Zelle bleibt nach Korrekturlesen und Reparatur nur etwa ein Fehler pro Milliarde kopierter Basen.",
 ]
+const CONTROLS_TEXT := "Linke Maustaste: drehen\nMausrad: zoomen\nRechte Maustaste: verschieben\nR: Ansicht zurücksetzen\nF11: Vollbild, Esc: zurück\n\nTouch: ein Finger dreht, zwei Finger zoomen und verschieben"
+
+const ACCENT := Color(0.38, 0.62, 1.0)
+const TEXT_COLOR := Color(0.92, 0.94, 1.0)
+const MUTED := Color(0.92, 0.94, 1.0, 0.62)
 const DIM := Color(1.0, 1.0, 1.0, 0.45)
 const CHANGED_COLOR := Color(1.0, 0.75, 0.2, 0.30)
 const REMOVED_COLOR := Color(1.0, 0.3, 0.3, 0.30)
-const ACTIVE_COLOR := Color(0.55, 0.7, 1.0, 0.40)
+const ACTIVE_COLOR := Color(0.38, 0.62, 1.0, 0.45)
 const MIN_UI_SCALE := 0.6
 const MAX_UI_SCALE := 2.0
-const MARGIN := 16
+const MARGIN := 12
+const GAP := 8
+const SIDE_WIDTH := 264.0
+const POPOVER_WIDTH := 300.0
 ## Unter dieser Breite klappt das Bedienfeld von selbst ein.
 const NARROW_WIDTH := 700.0
 
 var _mode: int = Mode.MUTATION
 var _mono_font: SystemFont
+var _theme: Theme
+
+# Leiste oben
+var _top_bar: PanelContainer
+var _title_label: Label
+var _mode_buttons: Array[Button] = []
+var _info_button: Button
+var _display_button: Button
 
 # Bedienfeld links
 var _side_panel: PanelContainer
 var _side_scroll: ScrollContainer
 var _side_box: VBoxContainer
+var _side_title: Label
 var _collapse_button: Button
-var _mode_buttons: Array[Button] = []
 var _example_picker: OptionButton
-var _description_label: Label
 var _mode_boxes: Array[Control] = []
 var _disease_button: Button
+var _mutation_menu: MenuButton
 var _undo_button: Button
 var _reset_button: Button
-var _causes_label: Label
 var _playback_box: Control
 var _play_button: Button
 var _speed_slider: HSlider
@@ -82,21 +107,28 @@ var _error_slider: HSlider
 var _error_label: Label
 var _stats_label: Label
 var _adopt_button: Button
-var _scale_slider: HSlider
-var _scale_label: Label
-var _fullscreen_button: Button
-var _rotate_box: CheckBox
 
-# Hinweis oben rechts
+# Felder rechts: Hinweis, Info, Anzeige
 var _notice_panel: PanelContainer
 var _notice_label: Label
 var _notice_id: int = 0
+var _info_panel: PanelContainer
+var _info_scroll: ScrollContainer
+var _info_box: VBoxContainer
+var _mode_note: Label
+var _causes_label: Label
+var _display_panel: PanelContainer
+var _rotate_box: CheckBox
+var _scale_slider: HSlider
+var _scale_label: Label
+var _fullscreen_button: Button
 
 # Leiste unten
 var _bottom_panel: PanelContainer
 var _result_title: Label
 var _result_text: Label
 var _result_small: Label
+var _codon_toggle: Button
 var _codon_scroll: ScrollContainer
 var _codon_box: VBoxContainer
 var _before_caption: Label
@@ -106,6 +138,7 @@ var _codon_flow: HFlowContainer
 ## Die Blöcke der gelesenen Codons in der unteren Reihe, der Reihe nach.
 var _codon_blocks: Array[PanelContainer] = []
 var _active_codon: int = -1
+var _codons_shown: bool = true
 
 var _collapsed: bool = false
 var _was_narrow: bool = false
@@ -117,6 +150,7 @@ var _dragging_scale: bool = false
 func _ready() -> void:
 	_mono_font = SystemFont.new()
 	_mono_font.font_names = PackedStringArray(["Consolas", "Cascadia Mono", "DejaVu Sans Mono", "monospace"])
+	_theme = _build_theme()
 	_build_layout()
 	set_mode(Mode.MUTATION)
 	get_tree().root.size_changed.connect(request_layout)
@@ -148,6 +182,8 @@ func set_mode(mode: int) -> void:
 		_mode_boxes[index].visible = index == mode
 	_playback_box.visible = mode != Mode.MUTATION
 	_rotate_box.disabled = mode == Mode.REPLICATION
+	_side_title.text = MODE_NAMES[mode]
+	_mode_note.text = MODE_NOTES[mode]
 	request_layout()
 
 
@@ -155,11 +191,11 @@ func mode() -> int:
 	return _mode
 
 
-## Beschreibung des gewählten Eintrags. has_disease blendet den Knopf für
-## die Krankheits-Mutation ein.
+## Merkt sich die Beschreibung des gewählten Eintrags als Tooltip der
+## Auswahlliste. has_disease blendet den Knopf für die Krankheits-Mutation
+## ein.
 func show_entry(description: String, has_disease: bool) -> void:
-	_description_label.text = description
-	_description_label.visible = not description.is_empty()
+	_example_picker.tooltip_text = description
 	_disease_button.visible = has_disease
 	request_layout()
 
@@ -193,7 +229,7 @@ func show_sequences(original: DnaSequence, current: DnaSequence, marked_bases: A
 	var changed := original.bases != current.bases
 	_before_caption.visible = changed
 	_before_flow.visible = changed
-	_after_caption.text = "Nachher" if changed else "Sequenz in Codons, darunter die Aminosäuren"
+	_after_caption.visible = changed
 
 	var difference := Mutator.protein_difference(original, current)
 	var prefix: int = difference["prefix"]
@@ -283,6 +319,34 @@ func is_collapsed() -> bool:
 	return _collapsed
 
 
+## Öffnet oder schließt das Info-Feld mit Legende, Ursachen und Steuerung.
+func set_info_open(open: bool) -> void:
+	_info_panel.visible = open
+	_info_button.set_pressed_no_signal(open)
+	if open:
+		_display_panel.visible = false
+		_display_button.set_pressed_no_signal(false)
+	request_layout()
+
+
+## Öffnet oder schließt das Feld mit den Anzeige-Einstellungen.
+func set_display_open(open: bool) -> void:
+	_display_panel.visible = open
+	_display_button.set_pressed_no_signal(open)
+	if open:
+		_info_panel.visible = false
+		_info_button.set_pressed_no_signal(false)
+	request_layout()
+
+
+## Blendet die Codon-Reihen in der unteren Leiste ein oder aus.
+func set_codons_shown(shown: bool) -> void:
+	_codons_shown = shown
+	_codon_scroll.visible = shown
+	_codon_toggle.text = "Codons ausblenden" if shown else "Codons zeigen"
+	request_layout()
+
+
 # ---------------------------------------------------------------------------
 # Anpassung an die Fenstergröße
 # ---------------------------------------------------------------------------
@@ -301,15 +365,17 @@ func request_layout() -> void:
 	_update_layout()
 
 
-## Die freien Flächen für die 3D-Ansicht: rechts neben dem Bedienfeld und
-## unter ihm. In breiten Fenstern passt die erste besser, in hohen die zweite.
+## Die freien Flächen für die 3D-Ansicht zwischen der Leiste oben und der
+## Leiste unten: rechts neben dem Bedienfeld und unter ihm. In breiten
+## Fenstern passt die erste besser, in hohen die zweite.
 func free_areas() -> Array[Rect2]:
 	var view := _view_size()
+	var top := _top_bar.get_global_rect().end.y
 	var side := _side_panel.get_global_rect()
 	var bottom := _bottom_panel.get_global_rect().position.y
 	var areas: Array[Rect2] = []
 	if not _collapsed and view.x - side.end.x >= 120.0:
-		areas.append(Rect2(side.end.x, 0.0, view.x - side.end.x, maxf(bottom, 1.0)))
+		areas.append(Rect2(side.end.x, top, view.x - side.end.x, maxf(bottom - top, 1.0)))
 	if bottom - side.end.y >= 60.0 or areas.is_empty():
 		areas.append(Rect2(0.0, side.end.y, view.x, maxf(bottom - side.end.y, 1.0)))
 	return areas
@@ -330,21 +396,24 @@ func _update_layout() -> void:
 		_collapsed = narrow
 		_side_scroll.visible = not narrow
 		_collapse_button.text = "+" if narrow else "–"
-	_side_panel.custom_minimum_size.x = 0.0 if _collapsed else minf(310.0, view.x - 2 * MARGIN)
+	# In schmalen Fenstern weicht der Titel den Ansichten.
+	_title_label.visible = view.x >= 860.0
+	_side_panel.custom_minimum_size.x = minf(SIDE_WIDTH, view.x - 2 * MARGIN)
 	await get_tree().process_frame
 
 	# Die Codon-Reihen dürfen höchstens ein knappes Viertel der Höhe
 	# belegen, der Rest lässt sich scrollen.
 	var codon_height := _codon_box.get_combined_minimum_size().y
-	_codon_scroll.custom_minimum_size.y = minf(codon_height, maxf(view.y * 0.23, 96.0))
+	_codon_scroll.custom_minimum_size.y = minf(codon_height, maxf(view.y * 0.22, 92.0))
 	await get_tree().process_frame
 
-	# Das Bedienfeld nutzt die Höhe über der Leiste. Reicht sie nicht,
-	# lässt sich sein Inhalt scrollen.
-	var used_by_frame := _side_panel.size.y - _side_scroll.size.y
-	var available := view.y - 2 * MARGIN - _bottom_panel.size.y - 8.0 - used_by_frame
-	var wanted := _side_box.get_combined_minimum_size().y
-	_side_scroll.custom_minimum_size.y = minf(wanted, maxf(available, 40.0))
+	# Die Felder in der Mitte nutzen die Höhe zwischen den beiden Leisten.
+	# Reicht sie nicht, lässt sich ihr Inhalt scrollen.
+	var middle := _bottom_panel.position.y - _top_bar.get_rect().end.y - 2 * GAP
+	var side_frame := _side_panel.size.y - (_side_scroll.size.y if _side_scroll.visible else 0.0)
+	_side_scroll.custom_minimum_size.y = minf(_side_box.get_combined_minimum_size().y, maxf(middle - side_frame, 40.0))
+	var info_frame := 30.0
+	_info_scroll.custom_minimum_size.y = minf(_info_box.get_combined_minimum_size().y, maxf(middle - info_frame, 40.0))
 	await get_tree().process_frame
 
 	_layout_pending = false
@@ -477,6 +546,7 @@ func _build_layout() -> void:
 	# Alle reinen Layout-Knoten ignorieren die Maus, damit Klicks neben den
 	# Feldern bei der Kamera ankommen.
 	var root := MarginContainer.new()
+	root.theme = _theme
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
@@ -485,37 +555,77 @@ func _build_layout() -> void:
 
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override("separation", 8)
+	column.add_theme_constant_override("separation", GAP)
 	root.add_child(column)
 
-	var top_row := HBoxContainer.new()
-	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(top_row)
-	top_row.add_child(_build_side_panel())
-	var top_spacer := Control.new()
-	top_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_row.add_child(top_spacer)
-	_notice_panel = _make_panel()
-	_notice_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_notice_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_notice_panel.visible = false
-	_notice_label = Label.new()
-	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_notice_label.custom_minimum_size = Vector2(300, 0)
-	_notice_panel.add_child(_notice_label)
-	top_row.add_child(_notice_panel)
+	column.add_child(_build_top_bar())
 
+	# Mitte: links das Bedienfeld, rechts die Felder, die sich bei Bedarf öffnen.
+	var middle := HBoxContainer.new()
+	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(middle)
+	middle.add_child(_build_side_panel())
 	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(spacer)
+	middle.add_child(spacer)
+	var right := VBoxContainer.new()
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.add_theme_constant_override("separation", GAP)
+	middle.add_child(right)
+	right.add_child(_build_notice_panel())
+	right.add_child(_build_info_panel())
+	right.add_child(_build_display_panel())
 
 	column.add_child(_build_bottom_panel())
 
 
+## Die Leiste oben: Titel, die drei Ansichten, Info und Anzeige.
+func _build_top_bar() -> PanelContainer:
+	_top_bar = _make_panel(8)
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 10)
+	row.add_theme_constant_override("v_separation", 6)
+	_top_bar.add_child(row)
+
+	_title_label = Label.new()
+	_title_label.text = "DNA-Simulator"
+	_title_label.add_theme_font_size_override("font_size", 17)
+	_title_label.custom_minimum_size = Vector2(150, 0)
+	_title_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_title_label)
+
+	# Die drei Ansichten als zusammenhängender Umschalter.
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 2)
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	var group := ButtonGroup.new()
+	for index in MODE_NAMES.size():
+		var button := Button.new()
+		button.text = MODE_NAMES[index]
+		button.toggle_mode = true
+		button.button_group = group
+		button.theme_type_variation = "TabButton"
+		button.pressed.connect(_on_mode_pressed.bind(index))
+		tabs.add_child(button)
+		_mode_buttons.append(button)
+	row.add_child(tabs)
+
+	var tools := HBoxContainer.new()
+	tools.add_theme_constant_override("separation", 4)
+	_info_button = _make_bar_button(tools, "Info", "Legende, Ursachen von Mutationen und Steuerung")
+	_info_button.toggled.connect(set_info_open)
+	_display_button = _make_bar_button(tools, "Anzeige", "Eigendrehung, Buchstaben, Größe und Vollbild")
+	_display_button.toggled.connect(set_display_open)
+	row.add_child(tools)
+	return _top_bar
+
+
+## Das Bedienfeld links: Sequenz und die Knöpfe der gewählten Ansicht.
 func _build_side_panel() -> PanelContainer:
-	_side_panel = _make_panel()
+	_side_panel = _make_panel(12)
 	_side_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 8)
@@ -523,17 +633,16 @@ func _build_side_panel() -> PanelContainer:
 
 	# Die Kopfzeile bleibt immer sichtbar, auch wenn das Feld eingeklappt ist.
 	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 12)
 	outer.add_child(header)
-	var title := Label.new()
-	title.text = "DNA-Mutations-Simulator"
-	title.add_theme_font_size_override("font_size", 20)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(title)
+	_side_title = Label.new()
+	_side_title.add_theme_font_size_override("font_size", 15)
+	_side_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(_side_title)
 	_collapse_button = Button.new()
 	_collapse_button.text = "–"
+	_collapse_button.theme_type_variation = "QuietButton"
 	_collapse_button.tooltip_text = "Bedienfeld einklappen"
-	_collapse_button.custom_minimum_size = Vector2(32, 0)
+	_collapse_button.custom_minimum_size = Vector2(30, 0)
 	_collapse_button.pressed.connect(func() -> void: set_collapsed(not _collapsed))
 	header.add_child(_collapse_button)
 
@@ -542,88 +651,57 @@ func _build_side_panel() -> PanelContainer:
 	outer.add_child(_side_scroll)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 7)
+	box.add_theme_constant_override("separation", 8)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_side_scroll.add_child(box)
 	_side_box = box
 
-	# Die drei Ansichten als Umschalter.
-	var modes := HFlowContainer.new()
-	modes.add_theme_constant_override("h_separation", 4)
-	modes.add_theme_constant_override("v_separation", 4)
-	var group := ButtonGroup.new()
-	for index in MODE_NAMES.size():
-		var button := Button.new()
-		button.text = MODE_NAMES[index]
-		button.toggle_mode = true
-		button.button_group = group
-		button.add_theme_font_size_override("font_size", 14)
-		button.pressed.connect(_on_mode_pressed.bind(index))
-		modes.add_child(button)
-		_mode_buttons.append(button)
-	box.add_child(modes)
-
-	box.add_child(_make_small_label("Sequenz oder Krankheit"))
 	_example_picker = OptionButton.new()
 	_example_picker.fit_to_longest_item = false
 	_example_picker.clip_text = true
 	_example_picker.item_selected.connect(func(index: int) -> void: example_selected.emit(index))
 	box.add_child(_example_picker)
 
-	_description_label = _make_small_label("")
-	_description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(_description_label)
-
 	_mode_boxes = [_build_mutation_box(), _build_expression_box(), _build_replication_box()]
 	box.add_child(_build_playback_box())
 	for mode_box in _mode_boxes:
 		box.add_child(mode_box)
-
-	box.add_child(HSeparator.new())
-	box.add_child(_build_display_section())
 	return _side_panel
 
 
-## Ansicht „Mutation“: Krankheit auslösen, zufällige Mutationen, Ursachen.
+## Ansicht „Mutation“: Krankheit auslösen, zufällige Mutation, Verlauf.
 func _build_mutation_box() -> Control:
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 8)
 
 	_disease_button = Button.new()
-	_disease_button.text = "Krankheits-Mutation auslösen"
+	_disease_button.text = "Krankheit auslösen"
+	_disease_button.theme_type_variation = "PrimaryButton"
 	_disease_button.tooltip_text = "Wendet die echte Mutation dieser Krankheit auf die gesunde Sequenz an"
 	_disease_button.pressed.connect(func() -> void: disease_requested.emit())
 	box.add_child(_disease_button)
 
-	box.add_child(_make_small_label("Einzelne Base, zufällige Stelle"))
-	box.add_child(_make_action_row(POINT_ACTIONS))
-	box.add_child(_make_small_label("Ganzer Abschnitt, zufällige Stelle"))
-	box.add_child(_make_action_row(SEGMENT_ACTIONS))
+	_mutation_menu = MenuButton.new()
+	_mutation_menu.text = "Zufällige Mutation …"
+	_mutation_menu.flat = false
+	_mutation_menu.tooltip_text = "Verändert eine zufällige Stelle im Gen"
+	var popup := _mutation_menu.get_popup()
+	for index in MUTATION_ACTIONS.size():
+		var action: Array = MUTATION_ACTIONS[index]
+		if (action[0] as String).is_empty():
+			popup.add_separator()
+		else:
+			popup.add_item(action[1], index)
+	popup.id_pressed.connect(func(id: int) -> void: mutation_requested.emit(MUTATION_ACTIONS[id][0]))
+	box.add_child(_mutation_menu)
 
 	var history_row := HBoxContainer.new()
+	history_row.add_theme_constant_override("separation", 6)
 	_undo_button = _make_row_button(history_row, "Rückgängig", "Nimmt die letzte Mutation zurück")
 	_undo_button.pressed.connect(func() -> void: undo_requested.emit())
 	_reset_button = _make_row_button(history_row, "Zurücksetzen", "Zurück zur Ausgangssequenz")
 	_reset_button.pressed.connect(func() -> void: reset_requested.emit())
 	box.add_child(history_row)
-
-	# Die Ursachen als kleiner Text zum Aufklappen.
-	var causes_button := Button.new()
-	causes_button.text = "Woher kommen Mutationen?"
-	causes_button.toggle_mode = true
-	causes_button.add_theme_font_size_override("font_size", 13)
-	box.add_child(causes_button)
-	var lines := PackedStringArray()
-	for cause: Array in Mutator.GENERAL_CAUSES:
-		lines.append("%s: %s" % [cause[0], cause[1]])
-	_causes_label = _make_small_label("\n\n".join(lines))
-	_causes_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_causes_label.visible = false
-	causes_button.toggled.connect(func(pressed: bool) -> void:
-		_causes_label.visible = pressed
-		request_layout()
-	)
-	box.add_child(_causes_label)
 	return box
 
 
@@ -632,13 +710,15 @@ func _build_playback_box() -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
 	_play_button = _make_row_button(row, "Start", "Startet oder pausiert die Animation")
+	_play_button.theme_type_variation = "PrimaryButton"
 	_play_button.pressed.connect(func() -> void: play_requested.emit())
 	var restart := _make_row_button(row, "Von vorn", "Setzt die Animation an den Anfang")
 	restart.pressed.connect(func() -> void: restart_requested.emit())
 	box.add_child(row)
 
-	_speed_label = _make_small_label("")
+	_speed_label = _make_small_label("Tempo: 1-fach")
 	box.add_child(_speed_label)
 	_speed_slider = HSlider.new()
 	_speed_slider.min_value = 0.25
@@ -650,21 +730,13 @@ func _build_playback_box() -> Control:
 		speed_changed.emit(value)
 	)
 	box.add_child(_speed_slider)
-	_speed_label.text = "Tempo: 1-fach"
 	_playback_box = box
 	return box
 
 
-## Ansicht „Gen zu Protein“: nur ein kurzer Erklärtext, gesteuert wird oben.
+## Ansicht „Gen zu Protein“ braucht außer Start und Tempo nichts.
 func _build_expression_box() -> Control:
-	var box := VBoxContainer.new()
-	var note := _make_small_label(
-		"Erst entsteht aus der DNA die mRNA, dann baut das Ribosom daraus die Kette der Aminosäuren. "
-		+ "Kugelfarben: sandfarben unpolar, grün polar, rot sauer, blau basisch."
-	)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(note)
-	return box
+	return VBoxContainer.new()
 
 
 ## Ansicht „Replikation“: Fehlerrate, Korrekturlesen, Zahlen.
@@ -694,63 +766,104 @@ func _build_replication_box() -> Control:
 	proofreading.toggled.connect(func(pressed: bool) -> void: proofreading_toggled.emit(pressed))
 	box.add_child(proofreading)
 
-	_stats_label = Label.new()
-	_stats_label.add_theme_font_size_override("font_size", 14)
+	_stats_label = _make_small_label("")
 	box.add_child(_stats_label)
 	set_stats(0, 0, 0, 0)
 
 	_adopt_button = Button.new()
-	_adopt_button.text = "Gebliebene Fehler als Mutation ansehen"
-	_adopt_button.add_theme_font_size_override("font_size", 13)
-	_adopt_button.tooltip_text = "Wechselt zur Ansicht Mutation und zeigt, was die Fehler für das Protein bedeuten"
+	_adopt_button.text = "Fehler als Mutation ansehen"
+	_adopt_button.tooltip_text = "Wechselt zur Ansicht Mutation und zeigt, was die gebliebenen Fehler für das Protein bedeuten"
 	_adopt_button.visible = false
 	_adopt_button.pressed.connect(func() -> void: adopt_errors_requested.emit())
 	box.add_child(_adopt_button)
-
-	var note := _make_small_label(
-		"Grau: alter Strang. Türkis: neuer Strang. In einer echten Zelle bleibt nach Korrekturlesen "
-		+ "und Reparatur nur etwa ein Fehler pro Milliarde kopierter Basen."
-	)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(note)
 	return box
 
 
-## Aufklappbarer Abschnitt mit Anzeige-Einstellungen und Steuerung.
-func _build_display_section() -> Control:
-	var section := VBoxContainer.new()
-	section.add_theme_constant_override("separation", 6)
-	var toggle := Button.new()
-	toggle.text = "Anzeige und Steuerung"
-	toggle.toggle_mode = true
-	toggle.add_theme_font_size_override("font_size", 13)
-	section.add_child(toggle)
+func _build_notice_panel() -> PanelContainer:
+	_notice_panel = _make_panel(12)
+	_notice_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notice_panel.visible = false
+	_notice_label = Label.new()
+	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notice_label.custom_minimum_size = Vector2(POPOVER_WIDTH - 24, 0)
+	_notice_panel.add_child(_notice_label)
+	return _notice_panel
 
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 6)
-	content.visible = false
-	section.add_child(content)
-	toggle.toggled.connect(func(pressed: bool) -> void:
-		content.visible = pressed
-		request_layout()
-	)
+
+## Das Info-Feld: Legende, Erklärung der Ansicht, Ursachen, Steuerung.
+func _build_info_panel() -> PanelContainer:
+	_info_panel = _make_panel(12)
+	_info_panel.visible = false
+	_info_panel.custom_minimum_size = Vector2(POPOVER_WIDTH, 0)
+	_info_scroll = ScrollContainer.new()
+	_info_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_info_panel.add_child(_info_scroll)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_info_scroll.add_child(box)
+	_info_box = box
+
+	box.add_child(_make_heading("Diese Ansicht"))
+	_mode_note = _make_text("")
+	box.add_child(_mode_note)
+
+	box.add_child(_make_heading("Farben der Basen"))
+	var legend := GridContainer.new()
+	legend.columns = 2
+	legend.add_theme_constant_override("h_separation", 16)
+	for base: String in ["A", "T", "C", "G"]:
+		var item := HBoxContainer.new()
+		item.add_theme_constant_override("separation", 6)
+		var swatch := ColorRect.new()
+		swatch.color = HelixBuilder.BASE_COLORS[base]
+		swatch.custom_minimum_size = Vector2(12, 12)
+		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		item.add_child(swatch)
+		item.add_child(_make_small_label("%s  %s" % [base, BASE_NAMES[base]]))
+		legend.add_child(item)
+	box.add_child(legend)
+	box.add_child(_make_text(
+		"A paart mit T über zwei Wasserstoffbrücken, C mit G über drei. A und G sind die großen Basen, T und C die kleinen."
+	))
+
+	box.add_child(_make_heading("Woher kommen Mutationen?"))
+	var lines := PackedStringArray()
+	for cause: Array in Mutator.GENERAL_CAUSES:
+		lines.append("%s: %s" % [cause[0], cause[1]])
+	_causes_label = _make_text("\n\n".join(lines))
+	box.add_child(_causes_label)
+
+	box.add_child(_make_heading("Steuerung"))
+	box.add_child(_make_text(CONTROLS_TEXT))
+	return _info_panel
+
+
+## Das Feld „Anzeige“: Eigendrehung, Buchstaben, Größe, Vollbild.
+func _build_display_panel() -> PanelContainer:
+	_display_panel = _make_panel(12)
+	_display_panel.visible = false
+	_display_panel.custom_minimum_size = Vector2(POPOVER_WIDTH, 0)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	_display_panel.add_child(box)
 
 	_rotate_box = CheckBox.new()
 	_rotate_box.text = "Eigendrehung"
 	_rotate_box.button_pressed = true
 	_rotate_box.toggled.connect(func(pressed: bool) -> void: auto_rotate_toggled.emit(pressed))
-	content.add_child(_rotate_box)
+	box.add_child(_rotate_box)
 
 	var letters_box := CheckBox.new()
-	letters_box.text = "Buchstaben anzeigen"
+	letters_box.text = "Buchstaben an der Helix"
 	letters_box.button_pressed = true
 	letters_box.toggled.connect(func(pressed: bool) -> void: letters_toggled.emit(pressed))
-	content.add_child(letters_box)
+	box.add_child(letters_box)
 
 	# Größe der Oberfläche. Der neue Wert gilt erst beim Loslassen, sonst
 	# würde der Regler unter der Maus wegspringen.
 	_scale_label = _make_small_label("")
-	content.add_child(_scale_label)
+	box.add_child(_scale_label)
 	_scale_slider = HSlider.new()
 	_scale_slider.min_value = MIN_UI_SCALE
 	_scale_slider.max_value = MAX_UI_SCALE
@@ -760,53 +873,42 @@ func _build_display_section() -> Control:
 	_scale_slider.drag_started.connect(func() -> void: _dragging_scale = true)
 	_scale_slider.drag_ended.connect(_on_scale_drag_ended)
 	_scale_slider.value_changed.connect(_on_scale_value_changed)
-	content.add_child(_scale_slider)
+	box.add_child(_scale_slider)
 	_update_scale_label()
 
 	_fullscreen_button = Button.new()
 	_fullscreen_button.text = "Vollbild (F11)"
 	_fullscreen_button.tooltip_text = "Auch mit F11 oder Alt+Eingabe, zurück mit Esc"
 	_fullscreen_button.pressed.connect(func() -> void: fullscreen_requested.emit())
-	content.add_child(_fullscreen_button)
-
-	content.add_child(_make_small_label(
-		"Linke Maustaste: drehen\nMausrad: zoomen\nRechte Maustaste: verschieben\nR: Ansicht zurücksetzen\nF11: Vollbild, Esc: zurück\n\nTouch: ein Finger dreht, zwei Finger zoomen und verschieben"
-	))
-	return section
+	box.add_child(_fullscreen_button)
+	return _display_panel
 
 
+## Die Leiste unten: Ergebnis und Codons.
 func _build_bottom_panel() -> PanelContainer:
-	_bottom_panel = _make_panel()
+	_bottom_panel = _make_panel(12)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 5)
+	box.add_theme_constant_override("separation", 4)
 	_bottom_panel.add_child(box)
 
-	# Kopfzeile: links die Überschrift, rechts die Legende der Basen.
-	var header := HFlowContainer.new()
-	header.add_theme_constant_override("h_separation", 14)
+	var header := HBoxContainer.new()
 	box.add_child(header)
 	_result_title = Label.new()
-	_result_title.add_theme_font_size_override("font_size", 17)
+	_result_title.add_theme_font_size_override("font_size", 16)
 	_result_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_result_title.clip_text = true
 	header.add_child(_result_title)
-	for base: String in ["A", "T", "C", "G"]:
-		var item := HBoxContainer.new()
-		item.add_theme_constant_override("separation", 5)
-		var swatch := ColorRect.new()
-		swatch.color = HelixBuilder.BASE_COLORS[base]
-		swatch.custom_minimum_size = Vector2(12, 12)
-		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		item.add_child(swatch)
-		item.add_child(_make_small_label("%s %s" % [base, BASE_NAMES[base]]))
-		header.add_child(item)
-	header.add_child(_make_small_label("A paart mit T, C mit G"))
+	_codon_toggle = Button.new()
+	_codon_toggle.text = "Codons ausblenden"
+	_codon_toggle.theme_type_variation = "QuietButton"
+	_codon_toggle.add_theme_font_size_override("font_size", 12)
+	_codon_toggle.pressed.connect(func() -> void: set_codons_shown(not _codons_shown))
+	header.add_child(_codon_toggle)
 
 	_result_text = Label.new()
 	_result_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_result_text.add_theme_font_size_override("font_size", 14)
 	box.add_child(_result_text)
-	_result_small = _make_small_label("")
-	_result_small.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_result_small = _make_text("")
 	box.add_child(_result_small)
 
 	_codon_scroll = ScrollContainer.new()
@@ -814,7 +916,7 @@ func _build_bottom_panel() -> PanelContainer:
 	box.add_child(_codon_scroll)
 	_codon_box = VBoxContainer.new()
 	_codon_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_codon_box.add_theme_constant_override("separation", 4)
+	_codon_box.add_theme_constant_override("separation", 3)
 	_codon_scroll.add_child(_codon_box)
 
 	_before_caption = _make_small_label("Vorher")
@@ -822,28 +924,23 @@ func _build_bottom_panel() -> PanelContainer:
 	_before_flow = _make_codon_flow()
 	_before_flow.modulate = Color(1.0, 1.0, 1.0, 0.75)
 	_codon_box.add_child(_before_flow)
-	_after_caption = _make_small_label("Sequenz in Codons, darunter die Aminosäuren")
+	_after_caption = _make_small_label("Nachher")
 	_codon_box.add_child(_after_caption)
 	_codon_flow = _make_codon_flow()
 	_codon_box.add_child(_codon_flow)
 	return _bottom_panel
 
 
+# ---------------------------------------------------------------------------
+# Bausteine und Stil
+# ---------------------------------------------------------------------------
+
 func _make_codon_flow() -> HFlowContainer:
 	var flow := HFlowContainer.new()
 	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	flow.add_theme_constant_override("h_separation", 5)
-	flow.add_theme_constant_override("v_separation", 5)
+	flow.add_theme_constant_override("v_separation", 4)
 	return flow
-
-
-## Eine Reihe gleich breiter Knöpfe für zufällige Mutationen.
-func _make_action_row(actions: Array) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	for action: Array in actions:
-		var button := _make_row_button(row, action[1], action[2])
-		button.pressed.connect(func() -> void: mutation_requested.emit(action[0]))
-	return row
 
 
 func _make_row_button(row: HBoxContainer, text: String, tooltip: String) -> Button:
@@ -851,10 +948,141 @@ func _make_row_button(row: HBoxContainer, text: String, tooltip: String) -> Butt
 	button.text = text
 	button.tooltip_text = tooltip
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_size_override("font_size", 14)
 	button.clip_text = true
 	row.add_child(button)
 	return button
+
+
+func _make_bar_button(row: HBoxContainer, text: String, tooltip: String) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.tooltip_text = tooltip
+	button.toggle_mode = true
+	button.theme_type_variation = "QuietButton"
+	row.add_child(button)
+	return button
+
+
+func _make_panel(padding: int) -> PanelContainer:
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.055, 0.07, 0.12, 0.86)
+	style.border_color = Color(1.0, 1.0, 1.0, 0.07)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(12)
+	style.set_content_margin_all(padding)
+	panel.add_theme_stylebox_override("panel", style)
+	return panel
+
+
+func _make_small_label(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_color_override("font_color", MUTED)
+	return label
+
+
+## Kleiner Fließtext, der umbricht.
+func _make_text(text: String) -> Label:
+	var label := _make_small_label(text)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+
+func _make_heading(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 13)
+	return label
+
+
+## Ein einheitlicher Stil für alle Knöpfe, Regler und Menüs.
+func _build_theme() -> Theme:
+	var theme := Theme.new()
+	theme.default_font_size = 14
+	theme.set_color("font_color", "Label", TEXT_COLOR)
+
+	for type: String in ["Button", "OptionButton", "MenuButton"]:
+		theme.set_stylebox("normal", type, _button_style(Color(1.0, 1.0, 1.0, 0.07)))
+		theme.set_stylebox("hover", type, _button_style(Color(1.0, 1.0, 1.0, 0.13)))
+		theme.set_stylebox("pressed", type, _button_style(Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.35)))
+		theme.set_stylebox("disabled", type, _button_style(Color(1.0, 1.0, 1.0, 0.03)))
+		theme.set_stylebox("focus", type, _button_style(Color.TRANSPARENT, Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.7)))
+		theme.set_color("font_color", type, TEXT_COLOR)
+		theme.set_color("font_hover_color", type, Color.WHITE)
+		theme.set_color("font_pressed_color", type, Color.WHITE)
+		theme.set_color("font_disabled_color", type, Color(TEXT_COLOR.r, TEXT_COLOR.g, TEXT_COLOR.b, 0.32))
+
+	# Wichtigster Knopf eines Feldes, zum Beispiel „Start“.
+	theme.set_type_variation("PrimaryButton", "Button")
+	theme.set_stylebox("normal", "PrimaryButton", _button_style(Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.55)))
+	theme.set_stylebox("hover", "PrimaryButton", _button_style(Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.72)))
+	theme.set_stylebox("pressed", "PrimaryButton", _button_style(Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.9)))
+	theme.set_color("font_color", "PrimaryButton", Color.WHITE)
+
+	# Unauffälliger Knopf ohne Fläche, zum Beispiel „Info“.
+	theme.set_type_variation("QuietButton", "Button")
+	theme.set_stylebox("normal", "QuietButton", _button_style(Color.TRANSPARENT))
+	theme.set_stylebox("hover", "QuietButton", _button_style(Color(1.0, 1.0, 1.0, 0.10)))
+	theme.set_stylebox("pressed", "QuietButton", _button_style(Color(1.0, 1.0, 1.0, 0.16)))
+	theme.set_color("font_color", "QuietButton", MUTED)
+
+	# Umschalter für die Ansichten: Die aktive ist gefüllt.
+	theme.set_type_variation("TabButton", "Button")
+	theme.set_stylebox("normal", "TabButton", _button_style(Color.TRANSPARENT, Color.TRANSPARENT, 14))
+	theme.set_stylebox("hover", "TabButton", _button_style(Color(1.0, 1.0, 1.0, 0.08), Color.TRANSPARENT, 14))
+	theme.set_stylebox("pressed", "TabButton", _button_style(Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.5), Color.TRANSPARENT, 14))
+	theme.set_color("font_color", "TabButton", MUTED)
+
+	for type: String in ["CheckBox"]:
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			theme.set_stylebox(state, type, _button_style(Color.TRANSPARENT, Color.TRANSPARENT, 2))
+		theme.set_color("font_color", type, TEXT_COLOR)
+		theme.set_color("font_pressed_color", type, TEXT_COLOR)
+		theme.set_color("font_hover_color", type, Color.WHITE)
+		theme.set_color("font_hover_pressed_color", type, Color.WHITE)
+
+	# Regler: dünne Spur, der gefüllte Teil in der Akzentfarbe.
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(1.0, 1.0, 1.0, 0.14)
+	track.set_corner_radius_all(3)
+	track.content_margin_top = 3
+	track.content_margin_bottom = 3
+	var filled := track.duplicate() as StyleBoxFlat
+	filled.bg_color = ACCENT
+	theme.set_stylebox("slider", "HSlider", track)
+	theme.set_stylebox("grabber_area", "HSlider", filled)
+	theme.set_stylebox("grabber_area_highlight", "HSlider", filled)
+
+	# Aufklappende Menüs und Tooltips im selben dunklen Ton wie die Felder.
+	var menu := StyleBoxFlat.new()
+	menu.bg_color = Color(0.07, 0.09, 0.15, 0.98)
+	menu.border_color = Color(1.0, 1.0, 1.0, 0.10)
+	menu.set_border_width_all(1)
+	menu.set_corner_radius_all(8)
+	menu.set_content_margin_all(6)
+	theme.set_stylebox("panel", "PopupMenu", menu)
+	theme.set_stylebox("hover", "PopupMenu", _button_style(Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.35), Color.TRANSPARENT, 8, 6))
+	theme.set_color("font_color", "PopupMenu", TEXT_COLOR)
+	theme.set_constant("v_separation", "PopupMenu", 8)
+	theme.set_stylebox("panel", "TooltipPanel", menu)
+	theme.set_color("font_color", "TooltipLabel", TEXT_COLOR)
+	theme.set_font_size("font_size", "TooltipLabel", 12)
+	return theme
+
+
+func _button_style(background: Color, border: Color = Color.TRANSPARENT, horizontal: int = 10, radius: int = 8) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(1 if border.a > 0.0 else 0)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left = horizontal
+	style.content_margin_right = horizontal
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	return style
 
 
 func _on_mode_pressed(index: int) -> void:
@@ -888,23 +1116,3 @@ func _update_error_label() -> void:
 		_error_label.text = "Fehlerrate: 0 % (fehlerfreie Kopie)"
 	else:
 		_error_label.text = "Fehlerrate: %d %% der kopierten Basen" % percent
-
-
-func _make_panel() -> PanelContainer:
-	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.09, 0.15, 0.88)
-	style.border_color = Color(1.0, 1.0, 1.0, 0.08)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(14)
-	panel.add_theme_stylebox_override("panel", style)
-	return panel
-
-
-func _make_small_label(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", 13)
-	label.modulate = Color(1.0, 1.0, 1.0, 0.7)
-	return label

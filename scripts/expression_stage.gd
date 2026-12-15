@@ -11,8 +11,11 @@ extends Node3D
 ## Die mRNA liegt unter der Helix, jede Base genau unter ihrer Vorlage.
 ## Die Aminosäuren liegen darunter, jede unter ihrem Codon.
 ##
-## Vereinfacht: Die Helix öffnet sich hier nicht sichtbar, und die mRNA
-## wird nicht weiterverarbeitet (kein Spleißen).
+## Unter der Polymerase öffnet sich die Helix zu einer Blase: Die
+## Wasserstoffbrücken lösen sich, die Stränge weichen auseinander und
+## schließen sich dahinter wieder.
+##
+## Vereinfacht: Die mRNA wird nicht weiterverarbeitet (kein Spleißen).
 
 signal status_changed(text: String)
 ## Das Ribosom steht auf dem Codon mit dieser Nummer (0 = erstes gelesenes
@@ -30,6 +33,8 @@ const PROTEIN_Y := -4.9
 const VIEW_HALF_HEIGHT := 3.8
 const VIEW_CENTER_Y := -1.95
 const RNA_BACKBONE_COLOR := Color(0.86, 0.62, 0.78)
+## So viele Basenpaare vor und hinter der Polymerase sind geöffnet.
+const BUBBLE := 5.0
 const BASES_PER_SECOND := 10.0
 const SCAN_BASES_PER_SECOND := 30.0
 const CODONS_PER_SECOND := 1.4
@@ -45,6 +50,8 @@ var show_letters: bool = true:
 		for label in _base_labels:
 			label.visible = value
 
+## Die Helix, an der die Polymerase entlangfährt. Sie gehört der Hauptszene.
+var _helix: HelixBuilder
 var _sequence: DnaSequence
 var _translation: DnaSequence.TranslationResult
 var _rna: String = ""
@@ -61,25 +68,21 @@ var _ribosome: Node3D
 var _mrna_root: Node3D
 var _protein_root: Node3D
 
-var _backbone_mesh: SphereMesh
-var _stick_mesh: CylinderMesh
-var _link_mesh: CylinderMesh
+var _nucleotide_meshes: Dictionary = {}
+var _nucleotide_material: ShaderMaterial
 var _bead_mesh: SphereMesh
 var _bead_link_mesh: CylinderMesh
 var _rna_backbone_material: StandardMaterial3D
-var _base_materials: Dictionary = {}
 var _bead_materials: Dictionary = {}
 
 
 func _ready() -> void:
-	_backbone_mesh = Shapes.sphere_mesh(0.12, 14)
-	_stick_mesh = Shapes.unit_cylinder(0.07)
-	_link_mesh = Shapes.unit_cylinder(0.065)
 	_bead_mesh = Shapes.sphere_mesh(0.36, 24)
 	_bead_link_mesh = Shapes.unit_cylinder(0.09)
 	_rna_backbone_material = Shapes.solid(RNA_BACKBONE_COLOR)
+	_nucleotide_material = MeshAssembler.material(0.2)
 	for base: String in ["A", "U", "C", "G"]:
-		_base_materials[base] = Shapes.solid(HelixBuilder.BASE_COLORS[base], 0.35)
+		_nucleotide_meshes[base] = _build_nucleotide_mesh(base)
 	for property: int in CodonTable.PROPERTY_COLORS:
 		_bead_materials[property] = Shapes.solid(CodonTable.PROPERTY_COLORS[property], 0.2)
 
@@ -90,8 +93,11 @@ func _process(delta: float) -> void:
 
 
 ## Bereitet die Animation für eine Sequenz vor. Sie startet erst mit play().
-func setup(sequence: DnaSequence) -> void:
+## helix ist die Doppelhelix dieser Sequenz. Ohne sie läuft die Animation
+## genauso, nur öffnet sich dann nichts.
+func setup(sequence: DnaSequence, helix: HelixBuilder = null) -> void:
 	clear()
+	_helix = helix
 	_sequence = sequence.copy()
 	_translation = _sequence.translate()
 	_rna = _sequence.rna()
@@ -121,7 +127,7 @@ func play() -> void:
 	if _sequence == null:
 		return
 	if phase == Phase.DONE:
-		setup(_sequence)
+		setup(_sequence, _helix)
 	if phase == Phase.IDLE:
 		_enter_transcription()
 	playing = true
@@ -133,7 +139,7 @@ func pause() -> void:
 
 func restart() -> void:
 	if _sequence != null:
-		setup(_sequence)
+		setup(_sequence, _helix)
 
 
 func is_done() -> bool:
@@ -143,6 +149,7 @@ func is_done() -> bool:
 ## Entfernt alles, was die Animation aufgebaut hat.
 func clear() -> void:
 	playing = false
+	_close_bubble()
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -209,6 +216,7 @@ func _enter_transcription() -> void:
 func _advance_transcription(delta: float) -> void:
 	_progress = minf(_progress + delta * speed * BASES_PER_SECOND, _rna.length())
 	_polymerase.position.x = x_of(minf(_progress, _rna.length() - 1))
+	_open_bubble(_progress)
 	while _shown_bases < int(_progress):
 		_reveal(_bases[_shown_bases])
 		_shown_bases += 1
@@ -216,6 +224,7 @@ func _advance_transcription(delta: float) -> void:
 		phase = Phase.HANDOVER
 		_progress = 0.0
 		_polymerase.visible = false
+		_close_bubble()
 		status_changed.emit(
 			"Die mRNA ist fertig: %d Basen. In der Zelle verlässt sie jetzt den Zellkern und trifft auf ein Ribosom." % _rna.length()
 		)
@@ -328,21 +337,66 @@ func _build_base(index: int) -> Node3D:
 	node.position = Vector3(x_of(index), MRNA_Y, 0.0)
 	node.visible = false
 	_mrna_root.add_child(node)
-	Shapes.sphere(node, Vector3.ZERO, _backbone_mesh, _rna_backbone_material)
-	Shapes.cylinder_between(node, Vector3.ZERO, Vector3(0.0, 0.55, 0.0), _stick_mesh, _base_materials[base])
-	if index > 0:
-		Shapes.cylinder_between(node, Vector3(-RISE, 0.0, 0.0), Vector3.ZERO, _link_mesh, _rna_backbone_material)
+	var body := MeshInstance3D.new()
+	body.mesh = _nucleotide_meshes[base]
+	body.material_override = _nucleotide_material
+	node.add_child(body)
 	var color: Color = HelixBuilder.BASE_COLORS[base]
-	var label := Shapes.label(node, Vector3(0.0, 0.8, 0.0), base, color.lightened(0.45))
+	var label := Shapes.label(node, Vector3(0.0, 0.98, 0.0), base, color.lightened(0.45), 56, 0.0036)
 	label.visible = show_letters
 	_base_labels.append(label)
 	return node
 
 
+## Ein neues Nukleotid löst sich von der DNA und sinkt an seinen Platz.
 func _reveal(node: Node3D) -> void:
 	node.visible = true
-	node.scale = Vector3.ONE * 0.1
-	node.create_tween().tween_property(node, "scale", Vector3.ONE, 0.15)
+	var target := node.position
+	node.position = Vector3(target.x, -1.2, 0.0)
+	node.scale = Vector3.ONE * 0.3
+	var seconds := 0.35 / maxf(speed, 0.25)
+	var tween := node.create_tween().set_parallel(true)
+	tween.tween_property(node, "position", target, seconds).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(node, "scale", Vector3.ONE, seconds)
+
+
+## Ein Nukleotid der mRNA als ein Mesh: ein gerades Stück Rückgrat mit
+## Zucker und Phosphat, darauf die Base als flache Scheibe nach oben.
+func _build_nucleotide_mesh(base: String) -> ArrayMesh:
+	var assembler := MeshAssembler.new()
+	var sphere := Shapes.sphere_mesh(1.0, 14)
+	var cylinder := Shapes.unit_cylinder(0.5, 12)
+	var half := RISE * 0.5
+	# Rückgrat: liegender Zylinder von der Mitte zum vorigen bis zur Mitte
+	# zum nächsten Nukleotid.
+	var backbone := Basis(Vector3(0.0, 0.0, 0.14), Vector3(RISE, 0.0, 0.0), Vector3(0.0, 0.14, 0.0))
+	assembler.add_mesh(cylinder, Transform3D(backbone, Vector3.ZERO), RNA_BACKBONE_COLOR)
+	for end: float in [-half, half]:
+		assembler.add_mesh(sphere, Transform3D(Basis.from_scale(Vector3.ONE * 0.12), Vector3(end, 0.0, 0.0)), RNA_BACKBONE_COLOR.lightened(0.12))
+	assembler.add_mesh(sphere, Transform3D(Basis.from_scale(Vector3.ONE * 0.11), Vector3.ZERO), RNA_BACKBONE_COLOR.darkened(0.2))
+	# Purine sind länger als Pyrimidine, wie in der Doppelhelix.
+	var length := 0.56 if base in ["A", "G"] else 0.42
+	var plate := Basis(Vector3(0.18, 0.0, 0.0), Vector3(0.0, length, 0.0), Vector3(0.0, 0.0, 0.11))
+	assembler.add_mesh(cylinder, Transform3D(plate, Vector3(0.0, 0.08 + length * 0.5, 0.0)), HelixBuilder.BASE_COLORS[base])
+	return assembler.build()
+
+
+## Öffnet die Helix rund um die Polymerase und schließt sie dahinter.
+func _open_bubble(center: float) -> void:
+	if _helix == null or _helix.pair_count() != _rna.length():
+		return
+	var first := maxi(0, int(center - BUBBLE) - 3)
+	var last := mini(_helix.pair_count() - 1, int(center + BUBBLE) + 3)
+	for index in range(first, last + 1):
+		var distance := absf(index - center)
+		_helix.set_opening(index, 1.0 - smoothstep(BUBBLE * 0.35, BUBBLE, distance))
+
+
+func _close_bubble() -> void:
+	if _helix == null or not is_instance_valid(_helix) or _helix.pair_count() != _rna.length():
+		return
+	for index in _helix.pair_count():
+		_helix.set_opening(index, 0.0)
 
 
 ## Ein Enzym als durchscheinende Kugel mit Namensschild.

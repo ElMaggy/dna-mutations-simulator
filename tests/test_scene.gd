@@ -29,10 +29,31 @@ func _run() -> void:
 	print("Helix")
 	_equal(helix.pair_count(), 35, "Demo-Gen: 35 Basenpaare")
 	_equal(helix.get_child_count(), 35, "ein Knoten pro Basenpaar")
-	# 2 Sprossenhälften, 2 Kugeln, 2 Buchstaben, dazu ab dem zweiten
-	# Basenpaar 2 Rückgrat-Stücke zum Vorgänger
-	_equal(helix.pair_node(0).get_child_count(), 6, "erstes Basenpaar hat kein Rückgrat-Stück zum Vorgänger")
-	_equal(helix.pair_node(34).get_child_count(), 8, "jedes weitere Basenpaar hat 8 Teile")
+	# Zwei Hälften (je ein Nukleotid) und die Wasserstoffbrücken
+	_equal(helix.pair_node(0).get_child_count(), 3, "ein Basenpaar besteht aus zwei Hälften und den Wasserstoffbrücken")
+	_check(helix.half_node(0, 0).mesh != null and helix.half_node(0, 1).mesh != null, "jede Hälfte hat ihr Mesh")
+	# GC ATG ...: Index 0 ist G-C, Index 2 ist A-T
+	_check(helix.has_bonds(0) and helix.has_bonds(2), "passende Basenpaare haben Wasserstoffbrücken")
+	_check(helix.half_node(0, 0).mesh == helix.half_node(1, 1).mesh == false, "verschiedene Nukleotide haben verschiedene Meshes")
+	_check(helix.half_node(0, 0).mesh == helix.half_node(5, 0).mesh, "gleiche Nukleotide teilen sich ein Mesh (G an Index 0 und 5)")
+	var bonds_gc: ArrayMesh = helix._bond_mesh_for("G", "C")
+	var bonds_at: ArrayMesh = helix._bond_mesh_for("A", "T")
+	_check(bonds_gc.surface_get_array_len(0) * 2 == bonds_at.surface_get_array_len(0) * 3, "G-C hat drei Wasserstoffbrücken, A-T zwei")
+	_check(helix._split_of("A", "T") > 0.5 and helix._split_of("C", "G") < 0.5, "große Basen (A, G) sind länger als kleine (T, C)")
+	helix.set_opening(3, 1.0)
+	_check(not helix.has_bonds(3), "geöffnetes Basenpaar: Wasserstoffbrücken gelöst")
+	_check(helix.half_node(3, 0).position.length() > 0.4, "geöffnetes Basenpaar: Hälften rücken auseinander")
+	helix.set_opening(3, 0.0)
+	_check(helix.has_bonds(3) and helix.half_node(3, 0).position.is_zero_approx(), "geschlossen: alles wieder an seinem Platz")
+	helix.set_half_visible(4, 1, false)
+	_check(not helix.has_bonds(4) and not helix.letter(4, 1).is_visible_in_tree(), "ohne Partner: keine Brücken, kein Buchstabe")
+	helix.set_half_visible(4, 1, true)
+	helix.set_strand_base(4, 1, "A")
+	_check(not helix.is_matched(4) and not helix.has_bonds(4), "falsch gepaart (G mit A): keine Wasserstoffbrücken")
+	helix.set_strand_base(4, 1, "C")
+	_check(helix.is_matched(4) and helix.has_bonds(4), "wieder richtig gepaart: Brücken sind zurück")
+	var first_tube := helix.strand_position(0, 0)
+	_check(first_tube.distance_to(helix.to_local(helix.pair_node(0).to_global(Vector3(0, 0, helix.radius)))) < 0.001, "Zucker von Strang 0 sitzt, wo strand_position ihn erwartet")
 	_equal(helix.pair_node(2).get_meta("base"), "A", "Base am Knoten gespeichert")
 	var first := helix.strand_position(0, 0)
 	var second := helix.strand_position(0, 1)
@@ -86,6 +107,7 @@ func _run() -> void:
 	await _test_pan_follows_mouse(rig)
 
 	await _test_touch(rig)
+	await _test_panels(main, ui)
 	await _test_mutation_view(main, ui, helix, rig)
 	await _test_expression(main, ui, rig)
 	await _test_replication(main, ui, helix)
@@ -154,6 +176,46 @@ func _push_touch_drag(index: int, from: Vector2, relative: Vector2) -> void:
 	event.position = from + relative
 	event.relative = relative
 	root.push_input(event)
+
+
+## Prüft die Felder „Info“ und „Anzeige“, das Menü und das Ausblenden
+## der Codons.
+func _test_panels(main: Node3D, ui: SimulatorUI) -> void:
+	print("Felder der Oberfläche")
+	_check(not ui._info_panel.visible and not ui._display_panel.visible, "Info und Anzeige sind anfangs geschlossen")
+	ui._info_button.toggled.emit(true)
+	await _frames(8)
+	_check(ui._info_panel.visible, "Info öffnet sich")
+	var view := Rect2(Vector2.ZERO, root.get_visible_rect().size).grow(0.5)
+	_check(view.encloses(ui._info_panel.get_global_rect()), "Info-Feld liegt im Bild")
+	_check(not ui._info_panel.get_global_rect().intersects(ui._bottom_panel.get_global_rect()), "Info-Feld überdeckt die untere Leiste nicht")
+	_check(ui._mode_note.text.contains("Mutation"), "Info erklärt die aktuelle Ansicht")
+	ui._display_button.toggled.emit(true)
+	await _frames(8)
+	_check(ui._display_panel.visible and not ui._info_panel.visible, "Anzeige öffnet sich und schließt Info")
+	_check(not ui._info_button.button_pressed, "Knopf Info ist nicht mehr gedrückt")
+	ui._display_button.toggled.emit(false)
+	await _frames(4)
+	_check(not ui._display_panel.visible, "Anzeige schließt sich wieder")
+
+	var popup: PopupMenu = ui._mutation_menu.get_popup()
+	_equal(popup.item_count, 7, "Menü: sechs Mutationen und eine Trennlinie")
+	var before: int = main.history.size()
+	popup.id_pressed.emit(0)
+	_equal(main.history.size(), before + 1, "Menüeintrag löst eine Mutation aus")
+	_equal(main.history.back().kind, Mutator.Kind.SUBSTITUTION, "erster Eintrag ist der Basentausch")
+	popup.id_pressed.emit(4)
+	_equal(main.history.back().kind, Mutator.Kind.DUPLICATION, "fünfter Eintrag verdoppelt einen Abschnitt")
+	main.reset_sequence()
+
+	await _frames(8)
+	var height_before := ui._bottom_panel.size.y
+	ui._codon_toggle.pressed.emit()
+	await _frames(8)
+	_check(not ui._codon_scroll.visible and ui._bottom_panel.size.y < height_before, "Codons ausblenden macht die untere Leiste kleiner")
+	ui._codon_toggle.pressed.emit()
+	await _frames(8)
+	_check(ui._codon_scroll.visible, "Codons lassen sich wieder zeigen")
 
 
 ## Prüft die Ansicht „Mutation“: Krankheiten, zufällige Mutationen,
@@ -256,8 +318,20 @@ func _test_expression(main: Node3D, ui: SimulatorUI, rig: OrbitCamera) -> void:
 	var saw_codon := false
 	stage.play()
 	stage.playing = false
+	# Mitten in der Transkription ist die Helix unter der Polymerase offen.
+	for i in 30:
+		stage.advance(0.05)
+	var at_polymerase := int(stage._progress)
+	_check(main.helix.opening(at_polymerase) > 0.9 and not main.helix.has_bonds(at_polymerase), "unter der Polymerase ist die Helix geöffnet")
+	_check(is_zero_approx(main.helix.opening(0)) and main.helix.has_bonds(0), "hinter der Polymerase ist sie wieder geschlossen")
+	_check(is_zero_approx(main.helix.opening(30)) and main.helix.has_bonds(30), "vor der Polymerase ist sie noch geschlossen")
 	while stage.phase == ExpressionStage.Phase.TRANSCRIPTION:
 		stage.advance(0.05)
+	var closed := true
+	for index in main.helix.pair_count():
+		if not is_zero_approx(main.helix.opening(index)):
+			closed = false
+	_check(closed, "nach der Transkription ist die Helix überall geschlossen")
 	_equal(stage.shown_base_count(), 35, "Transkription: alle 35 Basen abgeschrieben")
 	_equal((stage._base_labels[2] as Label3D).text, "A", "mRNA: A bleibt A")
 	_equal((stage._base_labels[3] as Label3D).text, "U", "mRNA: aus T wird U")
@@ -353,32 +427,56 @@ func _test_replication(main: Node3D, ui: SimulatorUI, helix: HelixBuilder) -> vo
 	_check(ui._mode_boxes[2].visible, "Bedienfeld zeigt Fehlerrate und Korrekturlesen")
 	var first: String = main.sequence.bases
 	var second: String = main.sequence.complement_strand()
+	var lagging := stage.daughter(ReplicationStage.LAGGING_COPY)
+	var leading := stage.daughter(ReplicationStage.LEADING_COPY)
+
+	# Vor dem Start: Die beiden alten Stränge bilden zusammen die Ausgangs-DNA.
+	_check(lagging.is_half_visible(0, 0) and not lagging.is_half_visible(0, 1), "Kopie 1 zeigt anfangs nur ihren alten Strang")
+	_check(leading.is_half_visible(0, 1) and not leading.is_half_visible(0, 0), "Kopie 2 zeigt anfangs nur ihren alten Strang")
+	_check(lagging.has_bonds(0) and lagging.has_bonds(34), "die Ausgangs-DNA hat ihre Wasserstoffbrücken")
+	_equal(stage.built_count(), 0, "noch nichts kopiert")
 
 	# Halb kopiert: die Gabel
 	stage.advance(15.4 / ReplicationStage.PAIRS_PER_SECOND)
-	_equal(stage.revealed_count(), 15, "nach 15 Schritten sind 15 Basenpaare kopiert")
-	_check(not stage._parent.pair_node(14).visible and stage._parent.pair_node(15).visible, "Ausgangs-DNA ist bis zur Gabel aufgelöst")
-	_check(stage.daughter(0).pair_node(14).visible and not stage.daughter(0).pair_node(15).visible, "Kopie reicht bis zur Gabel")
-	var far: float = stage.daughter(0).pair_node(0).global_position.y
-	var near: float = stage.daughter(0).pair_node(14).global_position.y
-	_check(far > 2.0 and near < 0.3, "hinter der Gabel laufen die Kopien auseinander")
-	_check(stage.daughter(1).pair_node(0).global_position.y < -2.0, "Kopie 2 läuft nach unten")
-	_equal(ui._stats_label.text.get_slice("\n", 0), "Kopierte Basen: 30", "Zähler läuft mit")
+	_equal(stage.opened_count(), 15, "nach 15 Schritten hat die Helikase 15 Basenpaare geöffnet")
+	_check(not lagging.has_bonds(14) and lagging.has_bonds(15), "hinter der Helikase sind die Brücken gelöst, davor nicht")
+	var far: float = lagging.pair_node(0).global_position.y
+	var near: float = lagging.pair_node(14).global_position.y
+	_check(far > 2.0 and near < 0.3, "hinter der Gabel laufen die Stränge auseinander")
+	_check(leading.pair_node(0).global_position.y < -2.0, "Kopie 2 läuft nach unten")
+	_check(absf(leading.pair_node(20).global_position.y) < 0.001, "vor der Helikase liegt alles auf der Achse")
+
+	# Leitstrang: durchgehend bis kurz hinter die Helikase
+	var leading_built := 0
+	for index in first.length():
+		if stage.is_built(ReplicationStage.LEADING_COPY, index):
+			leading_built += 1
+	_equal(leading_built, 13, "Leitstrang: lückenlos gebaut bis 3 Basenpaare hinter der Helikase")
+	_check(stage.is_built(ReplicationStage.LEADING_COPY, 12) and not stage.is_built(ReplicationStage.LEADING_COPY, 13), "Leitstrang endet an der Polymerase")
+	_check(leading.is_half_visible(5, 0) and leading.has_bonds(5), "neues Nukleotid ist eingebaut und gepaart")
+	# Folgestrang: das erste Fragment (0 bis 7) ist fertig, das zweite noch nicht begonnen
+	_check(stage.is_built(ReplicationStage.LAGGING_COPY, 0) and stage.is_built(ReplicationStage.LAGGING_COPY, 7), "Folgestrang: erstes Fragment ist gebaut")
+	_check(not stage.is_built(ReplicationStage.LAGGING_COPY, 8), "Folgestrang: zweites Fragment wartet noch")
+	_check(stage._build_time(0, 7) < stage._build_time(0, 0), "Folgestrang: Die Polymerase arbeitet rückwärts")
+	_check(stage._build_time(1, 0) < stage._build_time(1, 7), "Leitstrang: Die Polymerase arbeitet vorwärts")
+	_equal(ui._stats_label.text.get_slice("\n", 0), "Kopierte Basen: %d" % stage.built_count(), "Zähler läuft mit")
+	_check(statuses.any(func(text: String) -> bool: return text.contains("Okazaki")), "Text erklärt die Okazaki-Fragmente")
 
 	# Fehlerfrei bis zum Ende
 	_run_stage(stage)
 	_check(stage.is_done(), "Replikation läuft bis zum Ende")
 	_equal(stage.error_count(), 0, "bei Fehlerrate 0 passiert kein Fehler")
+	_equal(stage.built_count(), first.length() * 2, "jede Base beider Kopien ist eingebaut")
 	var identical := true
 	for copy in 2:
 		for index in first.length():
 			var daughter := stage.daughter(copy)
 			if daughter.letter(index, 0).text != first[index] or daughter.letter(index, 1).text != second[index]:
 				identical = false
-			if not daughter.pair_node(index).visible or stage._parent.pair_node(index).visible:
+			if not daughter.is_half_visible(index, 0) or not daughter.is_half_visible(index, 1) or not daughter.has_bonds(index):
 				identical = false
-	_check(identical, "beide Kopien sind vollständig und gleichen dem Original")
-	_check(is_equal_approx(stage.daughter(0).pair_node(34).global_position.y, ReplicationStage.SEPARATION), "am Ende sind die Kopien ganz getrennt")
+	_check(identical, "beide Kopien sind vollständig, richtig gepaart und gleichen dem Original")
+	_check(is_equal_approx(lagging.pair_node(34).global_position.y, ReplicationStage.SEPARATION), "am Ende sind die Kopien ganz getrennt")
 	_check(statuses.back().contains("zwei identische Kopien"), "Schlusstext: identische Kopien")
 	_check(not ui._adopt_button.visible, "ohne Fehler kein Knopf zum Übernehmen")
 	_equal(ui._play_button.text, "Noch einmal", "Knopf bietet Wiederholung an")
@@ -400,6 +498,8 @@ func _test_replication(main: Node3D, ui: SimulatorUI, helix: HelixBuilder) -> vo
 	for error: Dictionary in errors:
 		var index: int = error["index"]
 		var daughter := stage.daughter(error["daughter"])
+		if daughter.has_bonds(index):
+			plausible = false
 		if error["daughter"] == 0:
 			# Kopie 1: Strang 0 ist alt und richtig, Strang 1 trägt den Fehler.
 			if daughter.letter(index, 0).text != first[index] or daughter.letter(index, 1).text == second[index]:
@@ -411,8 +511,8 @@ func _test_replication(main: Node3D, ui: SimulatorUI, helix: HelixBuilder) -> vo
 				plausible = false
 			if daughter.letter(index, 0).text != error["coding_base"]:
 				plausible = false
-	_check(plausible, "Fehler stehen nur im neuen Strang und ergeben die gemeldete Mutation")
-	_equal(stage.daughter(0).mark_count() + stage.daughter(1).mark_count(), errors.size(), "jeder gebliebene Fehler ist markiert")
+	_check(plausible, "Fehler stehen nur im neuen Strang, ohne Wasserstoffbrücken, und ergeben die gemeldete Mutation")
+	_equal(lagging_marks(stage), errors.size(), "jeder gebliebene Fehler ist markiert")
 	_check(statuses.back().contains("sind geblieben"), "Schlusstext nennt die gebliebenen Fehler")
 	_check(ui._adopt_button.visible, "Knopf zum Übernehmen erscheint")
 
@@ -446,12 +546,31 @@ func _test_replication(main: Node3D, ui: SimulatorUI, helix: HelixBuilder) -> vo
 			if daughter.letter(index, 0).text != first[index] or daughter.letter(index, 1).text != second[index]:
 				wrong_letters += 1
 	_equal(wrong_letters, stage.remaining_errors().size(), "nur die gebliebenen Fehler stehen noch falsch da")
-	_equal(stage.daughter(0).mark_count() + stage.daughter(1).mark_count(), stage.remaining_errors().size(), "behobene Fehler verlieren ihre Markierung")
+	_equal(lagging_marks(stage), stage.remaining_errors().size(), "behobene Fehler verlieren ihre Markierung")
 
+	# Ein großer Zeitsprung darf nichts auslassen.
 	stage.error_rate = 0.0
+	stage.restart()
+	stage.advance(1000.0)
+	stage.advance(0.1)
+	_check(stage.is_done() and stage.built_count() == first.length() * 2, "auch ein großer Zeitsprung baut alles ein")
+	# Nach restart() gibt es neue Kopien, die alten Verweise sind ungültig.
+	var apart := true
+	for index in first.length():
+		if not is_equal_approx(stage.daughter(0).pair_node(index).global_position.y, ReplicationStage.SEPARATION):
+			apart = false
+		if not is_equal_approx(stage.daughter(1).pair_node(index).global_position.y, -ReplicationStage.SEPARATION):
+			apart = false
+	_check(apart, "und trennt die Kopien vollständig")
+
 	ui.mode_selected.emit(SimulatorUI.Mode.MUTATION)
 	await _frames(6)
 	_check(helix.visible and stage.get_child_count() == 0, "zurück in der Ansicht Mutation ist die Bühne leer")
+
+
+## Zahl der Markierungen an beiden Kopien zusammen.
+func lagging_marks(stage: ReplicationStage) -> int:
+	return stage.daughter(0).mark_count() + stage.daughter(1).mark_count()
 
 
 ## Prüft F11, Alt+Eingabe, Esc und den Vollbild-Knopf. Ob das Fenster

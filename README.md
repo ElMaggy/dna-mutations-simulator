@@ -8,32 +8,34 @@ Zeigt eine DNA-Sequenz als drehbare 3D-Doppelhelix, löst Mutationen aus und zei
 2. Diesen Ordner wählen und die Datei `project.godot` öffnen.
 3. Im Editor F5 drücken.
 
+## Das Modell
+
+Jedes Basenpaar besteht aus zwei Nukleotiden. Ein Nukleotid zeigt ein Stück geschwungenes Rückgrat mit Zucker und Phosphat und daran die Base als flache Scheibe. Die großen Basen A und G sind länger als die kleinen T und C. Zwischen den Basen liegen die Wasserstoffbrücken: zwei bei A und T, drei bei G und C. Ein falsch gepaartes Basenpaar hat keine.
+
 ## Die drei Ansichten
 
-Oben im Bedienfeld wechselst du zwischen den Ansichten. Die gewählte Sequenz und alle Mutationen bleiben dabei erhalten.
+Die Leiste oben wechselt zwischen den Ansichten. Die gewählte Sequenz und alle Mutationen bleiben dabei erhalten. Links steht nur, was die Ansicht braucht. „Info“ öffnet Legende, Ursachen von Mutationen und Steuerung, „Anzeige“ die Einstellungen.
 
 ### Mutation
 
-- **Krankheits-Mutation auslösen:** wendet die echte Mutation der gewählten Krankheit auf die gesunde Sequenz an.
-- **Einzelne Base:** Tausch, Einfügen, Löschen an zufälliger Stelle im Gen.
-- **Ganzer Abschnitt:** Verdoppeln, Umdrehen, Löschen von 3 bis 12 Basen.
+- **Krankheit auslösen:** wendet die echte Mutation der gewählten Krankheit auf die gesunde Sequenz an.
+- **Zufällige Mutation:** Menü mit Tauschen, Einfügen und Löschen einer Base sowie Verdoppeln, Umdrehen und Löschen eines Abschnitts von 3 bis 12 Basen.
 - **Rückgängig** und **Zurücksetzen** führen zurück zur Ausgangssequenz.
-- **Woher kommen Mutationen?** klappt einen kurzen Text zu den Ursachen auf.
 
 Die veränderte Stelle leuchtet an der Helix, die Kamera fährt hin. Die Leiste unten zeigt Typ, Folge für das Protein und eine typische Ursache. Darunter stehen die Codons vorher und nachher, veränderte Aminosäuren sind farbig hinterlegt.
 
 ### Gen zu Protein
 
-Die RNA-Polymerase schreibt die DNA in mRNA ab (U statt T). Danach liest das Ribosom die mRNA in Dreierschritten und baut die Kette der Aminosäuren. Die Kugeln sind nach chemischer Gruppe gefärbt: sandfarben unpolar, grün polar, rot sauer, blau basisch.
+Die RNA-Polymerase fährt an der DNA entlang. Unter ihr öffnet sich die Helix zu einer Blase, und die mRNA entsteht (U statt T). Danach liest das Ribosom die mRNA in Dreierschritten und baut die Kette der Aminosäuren. Die Kugeln sind nach chemischer Gruppe gefärbt: sandfarben unpolar, grün polar, rot sauer, blau basisch.
 
 ### Replikation
 
-Die Helikase trennt die Stränge, an jedem alten Strang (grau) entsteht ein neuer (türkis). Am Ende liegen zwei Kopien vor.
+Die Helikase löst die Wasserstoffbrücken, die alten Stränge (grau) laufen auseinander. An jedem baut eine Polymerase den neuen Gegenstrang (türkis). Am Leitstrang folgt sie der Helikase am Stück. Am Folgestrang arbeitet sie rückwärts und in Stücken, den Okazaki-Fragmenten.
 
 - **Fehlerrate 0 %:** fehlerfreie Kopie.
-- **Fehlerrate über 0 %:** Die Polymerase baut ab und zu eine falsche Base ein (rot markiert).
+- **Fehlerrate über 0 %:** Die Polymerase baut ab und zu eine falsche Base ein (rot markiert, ohne Wasserstoffbrücken).
 - **Korrekturlesen:** entfernt neun von zehn Fehlern kurz nach dem Einbau.
-- **Gebliebene Fehler als Mutation ansehen:** zeigt in der Ansicht „Mutation“, was die Fehler für das Protein bedeuten.
+- **Fehler als Mutation ansehen:** zeigt in der Ansicht „Mutation“, was die gebliebenen Fehler für das Protein bedeuten.
 
 ## Bedienung
 
@@ -46,7 +48,7 @@ Die Helikase trennt die Stränge, an jedem alten Strang (grau) entsteht ein neue
 | F11 oder Alt+Eingabe | Vollbild ein und aus |
 | Esc | Vollbild verlassen |
 
-Unter „Anzeige und Steuerung“ im Bedienfeld stehen Eigendrehung, Buchstaben, die Größe der Oberfläche und Vollbild. Der Knopf oben rechts im Feld klappt es ein.
+Unter „Anzeige“ in der Leiste oben stehen Eigendrehung, Buchstaben, die Größe der Oberfläche und Vollbild. Der Knopf oben rechts im Bedienfeld klappt es ein, „Codons ausblenden“ verkleinert die untere Leiste.
 
 Vollbild funktioniert nicht, solange das Programm eingebettet im Godot-Editor läuft (Reiter „Spiel“). Schalte dort die Einbettung ab und starte neu, dann öffnet sich ein eigenes Fenster.
 
@@ -82,7 +84,7 @@ Besonderheiten im Browser:
 - Auf Touch-Geräten dreht ein Finger die Ansicht, zwei Finger zoomen und verschieben.
 - Auf Handys klappt das Bedienfeld von selbst ein, der Knopf „+“ öffnet es.
 - Die Schrift der Codon-Leiste ist im Browser nicht gleich breit, weil dort keine Systemschriften zur Verfügung stehen.
-- F11 gehört im Browser dem Browser selbst. Der Vollbild-Knopf unter „Anzeige und Steuerung“ funktioniert.
+- F11 gehört im Browser dem Browser selbst. Der Vollbild-Knopf unter „Anzeige“ funktioniert.
 
 ## Der Katalog
 
@@ -105,10 +107,11 @@ Eigene Einträge lassen sich ergänzen. Felder: `name`, `beschreibung`, `sequenz
 
 ## Was vereinfacht ist
 
-- Die Helix öffnet sich bei Transkription und Replikation nicht Base für Base. Enzyme sind durchscheinende Kugeln.
+- Enzyme sind durchscheinende Kugeln. Bei der Replikation fehlen Primer und das Verkleben der Fragmente.
+- Die Okazaki-Fragmente sind hier 8 Basen lang, in der Zelle 100 bis 2000.
 - Die mRNA wird nicht weiterverarbeitet (kein Spleißen). Gezeigt werden Ausschnitte der kodierenden Sequenz ohne Introns.
-- Bei der Replikation wachsen beide neuen Stränge gleich schnell. In der Zelle entsteht einer davon in Stücken (Okazaki-Fragmente).
 - Die Fehlerrate ist stark überhöht. In einer echten Zelle bleibt etwa ein Fehler pro Milliarde kopierter Basen.
+- Die Basen sind Scheiben in zwei Größen, keine Atommodelle.
 
 ## Aufbau
 
@@ -119,12 +122,13 @@ Eigene Einträge lassen sich ergänzen. Felder: `name`, `beschreibung`, `sequenz
 | `scripts/dna_sequence.gd` | Sequenz, Gegenstrang, mRNA, Übersetzung in Aminosäuren |
 | `scripts/codon_table.gd` | Der genetische Code und die chemischen Gruppen der Aminosäuren |
 | `scripts/mutator.gd` | Erzeugt Mutationen, bestimmt ihren Typ, liefert die Erklärtexte |
-| `scripts/helix_builder.gd` | Baut die 3D-Doppelhelix und ihre Markierungen |
+| `scripts/helix_builder.gd` | Baut die 3D-Doppelhelix aus Nukleotiden, samt Wasserstoffbrücken und Markierungen |
+| `scripts/mesh_assembler.gd` | Setzt Formen zu einem Mesh zusammen, damit ein Nukleotid nur einen Zeichenaufruf braucht |
 | `scripts/expression_stage.gd` | Animation „Gen zu Protein“ |
 | `scripts/replication_stage.gd` | Animation der Replikation |
 | `scripts/shapes.gd` | Helfer für Kugeln, Zylinder, Beschriftungen |
 | `scripts/orbit_camera.gd` | Drehen, Zoomen, Verschieben, Mitfahren |
-| `scripts/ui.gd` | Bedienfeld und untere Leiste |
+| `scripts/ui.gd` | Leiste oben, Bedienfeld, Info, Anzeige und untere Leiste |
 | `data/sequences.json` | Der Katalog |
 | `tests/` | Automatische Tests für Logik und Szene |
 
